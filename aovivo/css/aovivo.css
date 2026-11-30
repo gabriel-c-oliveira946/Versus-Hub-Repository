@@ -415,3 +415,62 @@
 }
 
 
+
+/* ============================================================
+   AÇÕES DO CARD AO VIVO: "Assistir agora" + "Ver detalhes"
+   ============================================================ */
+.aovivo-acoes {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.aovivo-acoes .btn-assistir,
+.aovivo-acoes .btn-ver-detalhes-aovivo {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: filter 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-ver-detalhes-aovivo {
+  background: transparent;
+  color: #e5e7eb;
+  border: 2px solid #3b3b4f;
+}
+
+.btn-ver-detalhes-aovivo:hover {
+  border-color: #d41111;
+  color: #ffffff;
+  background: rgba(212, 17, 17, 0.12);
+}
+
+.aovivo-acoes a:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .lista-aovivo .aovivo-acoes {
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .lista-aovivo .aovivo-acoes .btn-assistir,
+  .lista-aovivo .aovivo-acoes .btn-ver-detalhes-aovivo {
+    font-size: 11px !important;
+    padding: 6px 8px !important;
+    width: 100% !important;
+  }
+}
