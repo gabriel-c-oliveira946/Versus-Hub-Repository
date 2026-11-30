@@ -1,5 +1,5 @@
 // /cria_equipe/js/criar_equipe.js
-import { supabase, imagemParaStorage } from '/supabaseClient.js';
+import { supabase, imagemParaStorage, verificarNomeEquipe } from '/supabaseClient.js';
 
 
 
@@ -173,6 +173,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       const nomeLimpo = nomeEquipe.value.trim();
       if (!nomeLimpo) {
         feedbackMsg.textContent = 'Dê um nome para a sua equipe antes de continuar.';
+        feedbackMsg.style.color = '#fecaca';
+        nomeEquipe.focus();
+        return;
+      }
+
+      // Pelo menos 3 caracteres e sem repetir o nome de outra equipe
+      const erroNome = await verificarNomeEquipe(nomeLimpo);
+      if (erroNome) {
+        feedbackMsg.textContent = erroNome;
         feedbackMsg.style.color = '#fecaca';
         nomeEquipe.focus();
         return;

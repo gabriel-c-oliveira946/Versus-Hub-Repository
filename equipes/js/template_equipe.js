@@ -1,7 +1,7 @@
 // /equipes/js/template_equipe.js
 // Detalhes da Equipe conectados diretamente ao Supabase
 
-import { supabase, enviarNotificacao, imagemParaStorage, comprimirImagemCanvas } from '/supabaseClient.js';
+import { supabase, enviarNotificacao, imagemParaStorage, comprimirImagemCanvas, verificarNomeEquipe } from '/supabaseClient.js';
 
 // Todas as equipes e membros são carregados exclusivamente do banco de dados (Supabase)
 
@@ -708,6 +708,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         e.preventDefault();
 
         const novoNome = document.getElementById('tplEditTeamNome').value.trim();
+
+        // Pelo menos 3 caracteres e sem repetir o nome de outra equipe
+        const erroNome = await verificarNomeEquipe(novoNome, equipe.id);
+        if (erroNome) {
+          showToast(erroNome);
+          document.getElementById('tplEditTeamNome').focus();
+          return;
+        }
         const novaTag = document.getElementById('tplEditTeamTag').value.trim();
         const novosJogos = document.getElementById('tplEditTeamJogos').value.trim();
         const novaRegiao = document.getElementById('tplEditTeamRegiao').value.trim() || 'Brasil';
@@ -743,7 +751,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
           if (error) {
             console.error('Erro ao atualizar equipe no Supabase:', error);
-            showToast('Erro ao salvar no banco de dados.');
+            const msgBanco = String(error.message || '');
+            showToast(msgBanco.includes('equipe') ? msgBanco : 'Erro ao salvar no banco de dados.');
+            // Antes o botão ficava travado em "Salvando..." depois de um erro
+            if (btnSave) {
+              btnSave.disabled = false;
+              btnSave.textContent = 'Salvar Alterações';
+            }
             return;
           }
 

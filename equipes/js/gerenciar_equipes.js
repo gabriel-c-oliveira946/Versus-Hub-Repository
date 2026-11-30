@@ -1,5 +1,5 @@
 // /equipes/js/gerenciar_equipes.js
-import { supabase, enviarNotificacao, imagemParaStorage } from '/supabaseClient.js';
+import { supabase, enviarNotificacao, imagemParaStorage, verificarNomeEquipe } from '/supabaseClient.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   let loggedUser = null;
@@ -111,6 +111,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  }
+
+  /**
+   * Tags da equipe como etiquetas (antes ficavam entre colchetes ao lado do nome
+   * e eram cortadas: "Gotam [Competitivo, Combater o C…"). Mostra até 3 e "+N".
+   */
+  function tagsComoEtiquetas(tag, maximo = 3) {
+    const lista = (Array.isArray(tag) ? tag : String(tag || '').split(','))
+      .map(t => String(t).trim())
+      .filter(Boolean);
+    if (lista.length === 0) return '';
+    const visiveis = lista.slice(0, maximo).map(t => `<span class="equipe-tag-chip">${escapeHtml(t)}</span>`).join('');
+    const resto = lista.length > maximo ? `<span class="equipe-tag-chip equipe-tag-mais">+${lista.length - maximo}</span>` : '';
+    return `<div class="equipe-tags">${visiveis}${resto}</div>`;
   }
 
   // ==============================================================================
@@ -256,8 +270,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="team-select-info">
             <img referrerpolicy="no-referrer" src="${escapeHtml(eq.logo || '/image/logo.png')}" alt="${escapeHtml(eq.nome)}" class="team-select-logo" onerror="this.src='/image/logo.png'">
             <div class="team-select-text">
-              <h4>${escapeHtml(eq.nome)} ${eq.tag ? `<span style="color:#ef4444; font-size:12px;">[${escapeHtml(eq.tag)}]</span>` : ''}</h4>
+              <h4>${escapeHtml(eq.nome)}</h4>
               <p>${escapeHtml(eq.jogos || 'Multi-jogos')}</p>
+              ${tagsComoEtiquetas(eq.tag, 2)}
             </div>
           </div>
           <button type="button" class="btn-team-delete" title="Excluir Equipe Permanentemente" data-id="${escapeHtml(eq.id)}">
@@ -430,8 +445,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           <a href="${detalhesUrl}" class="team-select-info team-select-info-link" style="text-decoration: none; color: inherit; cursor: pointer; display: flex; align-items: center; gap: 12px; width: 100%;">
             <img referrerpolicy="no-referrer" src="${escapeHtml(eq.logo || '/image/logo.png')}" alt="${escapeHtml(eq.nome)}" class="team-select-logo" onerror="this.src='/image/logo.png'">
             <div class="team-select-text">
-              <h4 style="transition: color 0.2s ease; color: #ffffff;">${escapeHtml(eq.nome)} ${eq.tag ? `<span style="color:#ef4444; font-size:12px;">[${escapeHtml(eq.tag)}]</span>` : ''}</h4>
+              <h4 style="transition: color 0.2s ease; color: #ffffff;">${escapeHtml(eq.nome)}</h4>
               <p><i class="fa-solid fa-crown" style="color:#fbbf24; font-size:10px;"></i> ${escapeHtml(eq.leaderName || 'Líder não informado')}</p>
+              ${tagsComoEtiquetas(eq.tag, 2)}
             </div>
           </a>
           <div class="team-member-actions">
@@ -1160,6 +1176,14 @@ function abrirModalEdicao(equipe) {
       e.preventDefault();
       const teamId = document.getElementById('editTeamId').value;
       const novoNome = document.getElementById('editTeamNome').value.trim();
+
+      // Pelo menos 3 caracteres e sem repetir o nome de outra equipe
+      const erroNome = await verificarNomeEquipe(novoNome, teamId);
+      if (erroNome) {
+        showToast(erroNome, 'error');
+        document.getElementById('editTeamNome').focus();
+        return;
+      }
       const novaTag = document.getElementById('editTeamTag').value.trim();
       const novosJogos = document.getElementById('editTeamJogos').value.trim();
       
@@ -1194,7 +1218,8 @@ function abrirModalEdicao(equipe) {
 
         if (error) {
           console.error('Erro ao atualizar equipe no Supabase:', error);
-          showToast('Erro ao salvar alterações no banco de dados.', 'error');
+          const msgBanco = String(error.message || '');
+          showToast(msgBanco.includes('equipe') ? msgBanco : 'Erro ao salvar alterações no banco de dados.', 'error');
           btnSave.disabled = false;
           btnSave.textContent = 'Salvar Alterações';
           return;
