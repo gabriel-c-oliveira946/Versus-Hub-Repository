@@ -73,16 +73,23 @@ function renderizarTorneiosAoVivo(torneios, termoBusca = '') {
 
     const banner = torneio.banner || torneio.imagem || '/images/cerradocup.jpg';
     const nome = torneio.nome || 'Torneio Ao Vivo';
-    const jogo = torneio.jogo || 'Competitivo';
-    const categoria = (torneio.categoria || 'E-Sports').toUpperCase();
-    const plataforma = (torneio.plataforma || 'Multi').toUpperCase();
-    const dataInfo = torneio.data ? `Início: ${torneio.data}` : 'Transmissão em andamento';
+    // O campo "jogo" já costuma vir como "Valorant • FPS / Tiro • PC"; só acrescenta
+    // categoria e plataforma quando ainda não estão no texto (evita repetir)
+    const partesJogo = String(torneio.jogo || 'Competitivo').split('•').map(t => t.trim()).filter(Boolean);
+    [torneio.categoria, torneio.plataforma].forEach(extra => {
+      const valor = String(extra || '').trim();
+      if (valor && !partesJogo.some(p => p.toLowerCase().includes(valor.toLowerCase()))) partesJogo.push(valor);
+    });
+    const jogoInfo = partesJogo.join(' • ');
 
-    // Link da live da partida; sem link externo, abre a página do torneio
+    // A data já pode vir como "Início: 25/01/2027 às 12h"
+    const dataLimpa = String(torneio.data || '').replace(/^\s*início:\s*/i, '').trim();
+    const dataInfo = dataLimpa ? `Início: ${dataLimpa}` : 'Transmissão em andamento';
+
+    // Link da live da partida e página do torneio
     const linkExterno = isLinkExterno(torneio.transmissao_url);
-    const streamUrl = linkExterno
-      ? torneio.transmissao_url.trim()
-      : `/torneio/custom.html?id=${encodeURIComponent(torneio.id)}`;
+    const streamUrl = linkExterno ? torneio.transmissao_url.trim() : '';
+    const detalhesUrl = `/torneio/custom.html?id=${encodeURIComponent(torneio.id)}`;
 
     card.innerHTML = `
       <div class="badge-ao-vivo">
@@ -91,13 +98,18 @@ function renderizarTorneiosAoVivo(torneios, termoBusca = '') {
       <img referrerpolicy="no-referrer" src="${escapeHtml(banner)}" alt="${escapeHtml(nome)}">
       <div class="card-info">
         <h2>${escapeHtml(nome)}</h2>
-        <p class="jogo">Jogo: ${escapeHtml(jogo)} • ${escapeHtml(categoria)} • ${escapeHtml(plataforma)}</p>
+        <p class="jogo">Jogo: ${escapeHtml(jogoInfo)}</p>
         <p class="data">${escapeHtml(dataInfo)}</p>
-        <a href="${escapeHtml(streamUrl)}" ${linkExterno ? 'target="_blank" rel="noopener noreferrer"' : ''} style="text-decoration: none; width: 100%;">
-          <button type="button" class="btn-detalhes btn-assistir" style="width: 100%;">
-            <i class="fa-solid fa-play"></i> Assistir agora
-          </button>
-        </a>
+        <div class="aovivo-acoes">
+          ${linkExterno ? `
+            <a href="${escapeHtml(streamUrl)}" target="_blank" rel="noopener noreferrer" class="btn-assistir">
+              <i class="fa-solid fa-play"></i> Assistir agora
+            </a>
+          ` : ''}
+          <a href="${escapeHtml(detalhesUrl)}" class="btn-ver-detalhes-aovivo">
+            <i class="fa-solid fa-trophy"></i> Ver detalhes
+          </a>
+        </div>
       </div>
     `;
 
