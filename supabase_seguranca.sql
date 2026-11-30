@@ -24,6 +24,7 @@
 --   9. Liga o tempo real (placar, comentários, notificações) nas tabelas usadas.
 --  10. Remove inscrições repetidas e impede que voltem a acontecer.
 --  11. Impede escalação de equipe maior que o limite de jogadores do torneio.
+--  12. Nome de equipe com pelo menos 3 caracteres e sem repetir outra equipe.
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
@@ -1043,3 +1044,44 @@ DROP TRIGGER IF EXISTS vh_validar_escalacao ON public.inscricoes;
 CREATE TRIGGER vh_validar_escalacao
     BEFORE INSERT OR UPDATE OF lineup ON public.inscricoes
     FOR EACH ROW EXECUTE FUNCTION public.vh_validar_escalacao();
+
+-- ------------------------------------------------------------------------------
+-- 12. NOME DE EQUIPE
+--     Pelo menos 3 caracteres e nenhuma outra equipe com o mesmo nome (sem
+--     diferenciar maiúsculas). Vale ao criar a equipe ou ao trocar o nome:
+--     equipes antigas que já fogem da regra continuam podendo ser editadas
+--     enquanto o nome não mudar.
+-- ------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.vh_validar_nome_equipe()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    NEW.nome := regexp_replace(btrim(coalesce(NEW.nome, '')), '\s+', ' ', 'g');
+
+    IF TG_OP = 'UPDATE' AND lower(NEW.nome) = lower(btrim(coalesce(OLD.nome, ''))) THEN
+        RETURN NEW; -- nome não mudou
+    END IF;
+
+    IF char_length(NEW.nome) < 3 THEN
+        RAISE EXCEPTION 'O nome da equipe precisa ter pelo menos 3 caracteres.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.equipes e
+         WHERE lower(btrim(e.nome)) = lower(NEW.nome)
+           AND e.id IS DISTINCT FROM NEW.id
+    ) THEN
+        RAISE EXCEPTION 'Já existe uma equipe chamada "%". Escolha outro nome.', NEW.nome;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS vh_validar_nome_equipe ON public.equipes;
+CREATE TRIGGER vh_validar_nome_equipe
+    BEFORE INSERT OR UPDATE OF nome ON public.equipes
+    FOR EACH ROW EXECUTE FUNCTION public.vh_validar_nome_equipe();

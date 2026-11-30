@@ -485,3 +485,33 @@ transition: 0.7s;
     gap: 4px !important;
   }
 }
+
+/* Tags da equipe como etiquetas (equipes.js / gerenciar_equipes.js) */
+.equipe-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 6px;
+}
+
+.equipe-tag-chip {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+.equipe-tag-mais {
+  color: #d1d5db;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.15);
+}

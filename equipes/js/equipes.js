@@ -13,6 +13,20 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+/**
+ * Tags da equipe como etiquetas (antes ficavam entre colchetes ao lado do nome
+ * e eram cortadas: "Gotam [Competitivo, Combater o C…"). Mostra até 3 e "+N".
+ */
+function tagsComoEtiquetas(tag, maximo = 3) {
+  const lista = (Array.isArray(tag) ? tag : String(tag || '').split(','))
+    .map(t => String(t).trim())
+    .filter(Boolean);
+  if (lista.length === 0) return '';
+  const visiveis = lista.slice(0, maximo).map(t => `<span class="equipe-tag-chip">${escapeHtml(t)}</span>`).join('');
+  const resto = lista.length > maximo ? `<span class="equipe-tag-chip equipe-tag-mais">+${lista.length - maximo}</span>` : '';
+  return `<div class="equipe-tags">${visiveis}${resto}</div>`;
+}
+
 // Funcao para renderizar os cards de equipe dinamicamente no container
 export function renderCards(equipes) {
   const containerLista = document.getElementById('listaEquipes');
@@ -34,7 +48,7 @@ export function renderCards(equipes) {
   containerLista.innerHTML = equipes.map(eq => {
     const id = eq.id || '';
     const nome = escapeHtml(eq.nome || 'Equipe Sem Nome');
-    const tag = eq.tag ? `<span style="font-size: 13px; color: #ef4444; font-weight: 600; margin-left: 6px;">[${escapeHtml(eq.tag)}]</span>` : '';
+    const tagsHtml = tagsComoEtiquetas(eq.tag);
     const lider = escapeHtml(eq.leaderName || eq.lider || 'Não informado');
     const logo = eq.logo || (window.getCachedImage && window.getCachedImage(`team_logo_${id}`)) || '/image/logo.png';
     if (window.setCachedImage && eq.logo) {
@@ -59,7 +73,8 @@ export function renderCards(equipes) {
         
         <img referrerpolicy="no-referrer" src="${logo}" alt="${nome}" onerror="this.src='/image/logo.png'">
         <div class="card-info">
-          <h2>${nome} ${tag}</h2>
+          <h2>${nome}</h2>
+          ${tagsHtml}
           <p><strong>Líder:</strong> ${lider}</p>
           <p><strong>Jogo principal:</strong> ${jogo}</p>
           <p><strong>Vagas:</strong> <span style="font-weight: 600; color: ${isCheia ? '#f87171' : '#e4e4e7'};">${totalMembros} / ${limiteMax}</span></p>

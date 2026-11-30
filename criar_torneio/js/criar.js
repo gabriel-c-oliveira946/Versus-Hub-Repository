@@ -100,6 +100,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Inputs
   const inicioData = document.getElementById('inicioData');
   const inicioHora = document.getElementById('inicioHora');
+
+  // O calendário não oferece dias que já passaram
+  const hojeLocal = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  if (inicioData) inicioData.min = hojeLocal();
   const statusSelect = document.getElementById('status');
   const tipoInscricaoSelect = document.getElementById('tipoInscricao');
   const maxIntegrantesInput = document.getElementById('maxIntegrantes');
@@ -410,6 +417,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         showValidationFeedback(inicioHora, 'Por favor, defina o horário de início.');
         return false;
       }
+      // Data e hora de início não podem estar no passado
+      const inicioEscolhido = new Date(`${inicioData.value}T${inicioHora.value}`);
+      if (!isNaN(inicioEscolhido.getTime()) && inicioEscolhido.getTime() < Date.now()) {
+        showValidationFeedback(
+          inicioData.value < hojeLocal() ? inicioData : inicioHora,
+          'O início do torneio não pode ser no passado. Escolha uma data e um horário a partir de agora.'
+        );
+        return false;
+      }
       if (tipoInscricaoSelect && tipoInscricaoSelect.value !== 'Apenas Solo (1v1)') {
         const maxVal = parseInt(maxIntegrantesInput.value, 10);
         if (isNaN(maxVal) || maxVal < 1) {
@@ -688,7 +704,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const payloadBase = { ...novoTorneio };
             delete payloadBase.formato;
             delete payloadBase.formato_torneio;
-            delete payloadBase.maxIntegrantes;
+            // Mantém o limite de jogadores por equipe: sem ele, o torneio aceitaria
+            // equipes de qualquer tamanho. Se nem assim salvar, aparece o erro.
             delete payloadBase.max_integrantes;
             delete payloadBase.maxParticipantes;
             delete payloadBase.max_participantes;

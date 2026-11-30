@@ -275,6 +275,31 @@ if (typeof window !== 'undefined') {
 }
 
 /**
+ * Confere o nome de uma equipe antes de criar ou renomear.
+ * Devolve '' se estiver tudo certo, ou a mensagem de erro para mostrar.
+ * Regras: pelo menos 3 caracteres e nenhuma outra equipe com o mesmo nome
+ * (sem diferenciar maiúsculas). O banco tem a mesma trava (supabase_seguranca.sql).
+ * @param {string} nome
+ * @param {string} [ignorarId] id da própria equipe, ao renomear
+ */
+export async function verificarNomeEquipe(nome, ignorarId = '') {
+  const limpo = String(nome || '').trim().replace(/\s+/g, ' ');
+  if (limpo.length < 3) return 'O nome da equipe precisa ter pelo menos 3 caracteres.';
+  try {
+    // Escapa % e _ para o ilike comparar o texto exato (sem curingas)
+    const padrao = limpo.replace(/[\\%_]/g, c => '\\' + c);
+    const { data, error } = await supabase.from('equipes').select('id, nome').ilike('nome', padrao).limit(10);
+    const repetida = !error && (data || []).some(e =>
+      String(e.id) !== String(ignorarId) && String(e.nome || '').trim().toLowerCase() === limpo.toLowerCase()
+    );
+    if (repetida) return `Já existe uma equipe chamada "${limpo}". Escolha outro nome.`;
+  } catch (err) {
+    console.warn('[VersusHub Equipes] Não foi possível conferir o nome agora:', err?.message || err);
+  }
+  return '';
+}
+
+/**
  * Sanitiza o objeto de usuário removendo qualquer campo sensível de senha ou token
  */
 export function sanitizeUserForStorage(user) {
