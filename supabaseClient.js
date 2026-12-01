@@ -300,6 +300,33 @@ export async function verificarNomeEquipe(nome, ignorarId = '') {
 }
 
 /**
+ * Insere um registro tirando apenas as colunas que o banco disser que não
+ * existem ("Could not find the 'x' column"). Os bancos do projeto nem sempre
+ * têm todas as colunas do supabase_schema.sql; antes o site tentava versões
+ * fixas do registro e acabava descartando dados que o banco aceitaria.
+ * Devolve { data, error, removidas } (removidas = colunas descartadas).
+ */
+export async function inserirComColunasDisponiveis(tabela, registro, maxTentativas = 15) {
+  const payload = { ...registro };
+  const removidas = [];
+  for (let i = 0; i < maxTentativas; i++) {
+    const { data, error } = await supabase.from(tabela).insert([payload]).select().single();
+    if (!error) {
+      if (removidas.length) {
+        console.warn(`[VersusHub] Colunas que não existem em "${tabela}" e não foram salvas:`, removidas.join(', '),
+          '— rode o supabase_seguranca.sql atualizado para criá-las.');
+      }
+      return { data, error: null, removidas };
+    }
+    const falta = String(error.message || '').match(/Could not find the '([^']+)' column/i);
+    if (!falta || !(falta[1] in payload)) return { data: null, error, removidas };
+    delete payload[falta[1]];
+    removidas.push(falta[1]);
+  }
+  return { data: null, error: { message: 'Não foi possível salvar: colunas demais faltando no banco.' }, removidas };
+}
+
+/**
  * Sanitiza o objeto de usuário removendo qualquer campo sensível de senha ou token
  */
 export function sanitizeUserForStorage(user) {
