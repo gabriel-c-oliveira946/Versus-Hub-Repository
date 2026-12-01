@@ -1,5 +1,5 @@
 // /criar_torneio/js/criar.js
-import { supabase, imagemParaStorage } from '/supabaseClient.js';
+import { supabase, imagemParaStorage, inserirComColunasDisponiveis } from '/supabaseClient.js';
 
 // Limpeza preventiva total de torneios estáticos
 
@@ -676,49 +676,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     try {
-      // 1. Inserir no Supabase (tabela torneios) com fallback resiliente de colunas
-      let { data, error } = await supabase
-        .from('torneios')
-        .insert([novoTorneio])
-        .select()
-        .single();
-
-      if (error) {
-        console.warn('Tentativa inicial com payload completo falhou, testando payloads de compatibilidade:', error);
-        // Garante que tipoInscricao e tipo_inscricao estejam presentes e NUNCA sejam removidos
-        const payloadCamel = { ...novoTorneio };
-        delete payloadCamel.max_integrantes;
-        const resCamel = await supabase.from('torneios').insert([payloadCamel]).select().single();
-        if (!resCamel.error) {
-          error = null;
-          data = resCamel.data;
-        } else {
-          const payloadSnake = { ...novoTorneio };
-          delete payloadSnake.maxIntegrantes;
-          const resSnake = await supabase.from('torneios').insert([payloadSnake]).select().single();
-          if (!resSnake.error) {
-            error = null;
-            data = resSnake.data;
-          } else {
-            // Fallback seguro preservando tipoInscricao e tipo_inscricao selecionados pelo usuário
-            const payloadBase = { ...novoTorneio };
-            delete payloadBase.formato;
-            delete payloadBase.formato_torneio;
-            // Mantém o limite de jogadores por equipe: sem ele, o torneio aceitaria
-            // equipes de qualquer tamanho. Se nem assim salvar, aparece o erro.
-            delete payloadBase.max_integrantes;
-            delete payloadBase.maxParticipantes;
-            delete payloadBase.max_participantes;
-            const resBase = await supabase.from('torneios').insert([payloadBase]).select().single();
-            if (!resBase.error) {
-              error = null;
-              data = resBase.data;
-            } else {
-              error = resBase.error;
-            }
-          }
-        }
-      }
+      // 1. Inserir no Supabase (tabela torneios). Se o banco não tiver alguma coluna,
+      //    só ela é descartada (antes uma sequência fixa de tentativas descartava
+      //    também dados que o banco aceitaria, como o limite de jogadores por equipe).
+      let { data, error } = await inserirComColunasDisponiveis('torneios', novoTorneio);
 
       if (error) {
         console.error('Erro ao inserir torneio no Supabase:', error);

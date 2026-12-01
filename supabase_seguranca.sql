@@ -25,6 +25,7 @@
 --  10. Remove inscrições repetidas e impede que voltem a acontecer.
 --  11. Impede escalação de equipe maior que o limite de jogadores do torneio.
 --  12. Nome de equipe com pelo menos 3 caracteres e sem repetir outra equipe.
+--  13. Cria colunas de torneio que faltavam (limite por equipe, vagas, formato).
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
@@ -1085,3 +1086,18 @@ DROP TRIGGER IF EXISTS vh_validar_nome_equipe ON public.equipes;
 CREATE TRIGGER vh_validar_nome_equipe
     BEFORE INSERT OR UPDATE OF nome ON public.equipes
     FOR EACH ROW EXECUTE FUNCTION public.vh_validar_nome_equipe();
+
+-- ------------------------------------------------------------------------------
+-- 13. COLUNAS DE TORNEIO QUE FALTAVAM
+--     Alguns bancos não têm estas colunas, e o site não conseguia guardar o
+--     limite de jogadores por equipe, o número de vagas e o formato.
+--     Sem valor padrão: torneios antigos continuam sem limite (como estavam na
+--     prática) e só os novos guardam o que o organizador escolher.
+-- ------------------------------------------------------------------------------
+ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS "maxIntegrantes" INTEGER;
+ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS "maxParticipantes" INTEGER;
+ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS "tipoInscricao" TEXT;
+ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS formato TEXT;
+
+-- Avisa a API do Supabase para enxergar as colunas novas na hora
+NOTIFY pgrst, 'reload schema';
