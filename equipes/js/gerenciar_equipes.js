@@ -541,10 +541,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     teamDetailsPanel.innerHTML = `
       <div class="team-details-header">
         <div class="team-details-left">
-          <img referrerpolicy="no-referrer" src="${equipe.logo || '/image/logo.png'}" alt="${equipe.nome}" class="team-banner-img" onerror="this.src='/image/logo.png'">
+          <img referrerpolicy="no-referrer" src="${escapeHtml(equipe.logo || '/image/logo.png')}" alt="${escapeHtml(equipe.nome)}" class="team-banner-img" onerror="this.src='/image/logo.png'">
           <div class="team-details-text">
-            <h2>${equipe.nome} ${equipe.tag ? `<span style="font-size: 14px; color: #ef4444;">[${equipe.tag}]</span>` : ''}</h2>
-            <p><strong>Jogos:</strong> ${equipe.jogos || 'Não informado'} • <strong>Região:</strong> ${equipe.regiao || 'Brasil'}</p>
+            <h2>${escapeHtml(equipe.nome)}</h2>
+            ${tagsComoEtiquetas(equipe.tag, 4)}
+            <p><strong>Jogos:</strong> ${escapeHtml(equipe.jogos || 'Não informado')} • <strong>Região:</strong> ${escapeHtml(equipe.regiao || 'Brasil')}</p>
           </div>
         </div>
         <div class="team-actions-row">
