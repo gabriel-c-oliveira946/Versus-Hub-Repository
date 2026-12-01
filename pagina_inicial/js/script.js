@@ -1809,3 +1809,90 @@ window.limparTodasNotificacoes = limparTodasNotificacoes;
 window.marcarComoLida = marcarComoLida;
 window.marcarTodasComoLidas = marcarTodasComoLidas;
 window.carregarNotificacoes = carregarNotificacoes;
+
+// =========================================================
+//  BANNERS SEM CORTE (fundo desfocado da própria imagem)
+//  Os banners de torneio eram cortados (object-fit: cover) ou esticados
+//  (object-fit: fill), conforme a página. Aqui eles passam a aparecer
+//  inteiros, e o espaço que sobra é preenchido com uma versão desfocada da
+//  própria imagem, como no YouTube/Twitch. Vale em todas as páginas que
+//  carregam este script, inclusive para cartões criados depois (observer).
+// =========================================================
+(function iniciarBannersSemCorte() {
+  const SELETORES_BANNER = [
+    '.carousel-slide img',
+    '.card-torneio img',
+    '.manage-card-banner-wrapper img',
+    '.torneio-banner img'
+  ].join(',');
+
+  const ESCURECER = 'linear-gradient(rgba(10, 10, 15, 0.35), rgba(10, 10, 15, 0.35))';
+
+  function aplicarFundo(img) {
+    const src = img.currentSrc || img.src;
+    if (!src || img.dataset.semCorteSrc === src) return;
+    img.dataset.semCorteSrc = src;
+
+    img.style.setProperty('object-fit', 'contain', 'important');
+    img.style.setProperty('background-color', '#0f0f14', 'important');
+    img.style.setProperty('background-size', 'cover', 'important');
+    img.style.setProperty('background-position', 'center', 'important');
+    img.style.setProperty('background-repeat', 'no-repeat', 'important');
+
+    // Miniatura de 24px: ampliada como fundo, fica naturalmente desfocada
+    const miniatura = new Image();
+    miniatura.crossOrigin = 'anonymous';
+    miniatura.onload = () => {
+      try {
+        const largura = 24;
+        const altura = Math.max(1, Math.round(largura * (miniatura.naturalHeight / Math.max(1, miniatura.naturalWidth))));
+        const canvas = document.createElement('canvas');
+        canvas.width = largura;
+        canvas.height = altura;
+        canvas.getContext('2d').drawImage(miniatura, 0, 0, largura, altura);
+        const dados = canvas.toDataURL('image/jpeg', 0.7);
+        if (img.dataset.semCorteSrc === src) {
+          img.style.setProperty('background-image', `${ESCURECER}, url("${dados}")`, 'important');
+        }
+      } catch (e) {
+        usarImagemEscurecida();
+      }
+    };
+    // Servidor que não permite ler a imagem: usa a própria imagem bem escurecida
+    const usarImagemEscurecida = () => {
+      if (img.dataset.semCorteSrc !== src) return;
+      img.style.setProperty('background-image',
+        `linear-gradient(rgba(10, 10, 15, 0.78), rgba(10, 10, 15, 0.78)), url("${src.replace(/"/g, '%22')}")`, 'important');
+    };
+    miniatura.onerror = usarImagemEscurecida;
+    miniatura.src = src;
+  }
+
+  function preparar(img) {
+    if (!(img instanceof HTMLImageElement) || !img.matches(SELETORES_BANNER)) return;
+    if (img.complete && img.naturalWidth > 0) aplicarFundo(img);
+    if (!img.dataset.semCorteOuvindo) {
+      img.dataset.semCorteOuvindo = '1';
+      img.addEventListener('load', () => aplicarFundo(img));
+    }
+  }
+
+  function varrer(raiz) {
+    if (!raiz || !raiz.querySelectorAll) return;
+    if (raiz.matches && raiz.matches(SELETORES_BANNER)) preparar(raiz);
+    raiz.querySelectorAll(SELETORES_BANNER).forEach(preparar);
+  }
+
+  const iniciar = () => {
+    varrer(document.body);
+    new MutationObserver(mudancas => {
+      mudancas.forEach(m => {
+        m.addedNodes.forEach(varrer);
+        if (m.type === 'attributes' && m.target instanceof HTMLImageElement) preparar(m.target);
+      });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+  else iniciar();
+})();

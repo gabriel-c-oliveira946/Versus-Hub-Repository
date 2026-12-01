@@ -71,7 +71,9 @@ export function renderCards(equipes) {
         data-plataforma="${plataforma.toLowerCase()}"
         data-status="${isCheia ? 'completa' : 'recrutando'}">
         
-        <img referrerpolicy="no-referrer" src="${logo}" alt="${nome}" onerror="this.src='/image/logo.png'">
+        <div class="equipe-capa" style="--logo-equipe: url('${String(logo).replace(/'/g, '%27').replace(/"/g, '%22')}');">
+          <img class="equipe-logo-redondo" referrerpolicy="no-referrer" src="${escapeHtml(logo)}" alt="${nome}" onerror="this.src='/image/logo.png'">
+        </div>
         <div class="card-info">
           <h2>${nome}</h2>
           ${tagsHtml}
