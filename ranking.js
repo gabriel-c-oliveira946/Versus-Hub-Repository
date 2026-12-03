@@ -1,5 +1,5 @@
 // /ranking.js
-import { supabase, carregarPlanosPagos, seloPlanoSVG } from '/supabaseClient.js';
+import { supabase, carregarPlanosPagos, nomeComPlanoHTML } from '/supabaseClient.js';
 
 export function safeNum(val) {
   if (val === null || val === undefined || val === '') return 0;
@@ -41,7 +41,7 @@ let sortedPlayers = [];
 let sortedTeams = [];
 let currentSortedList = [];
 let currentLoggedUser = null;
-let planosPagos = new Map(); // e-mail/id -> 'pro' | 'pro_plus' (selo ao lado do nome)
+let planosPagos = new Map(); // e-mail/id -> { plano, cor } (selo e cor do nome)
 
 // Elementos do DOM
 let podiumContainer = null;
@@ -108,7 +108,7 @@ function renderPodium(items) {
     const avatarImg = escapeHtml(isTeam ? (item.logo || '/image/logo.png') : item.avatar);
     const fallbackImg = escapeHtml(isTeam ? '/image/logo.png' : '/image/boneco_logo_ofc.png');
     const escapedNome = escapeHtml(item.nome);
-    const seloPlano = isTeam ? '' : seloDoJogador(item);
+    const nomeHtml = nomeComPlanoHTML(item.nome, isTeam ? {} : infoDoJogador(item));
     const escapedTag = item.tag ? `[${escapeHtml(item.tag)}] ` : '';
     const escapedTitle = escapeHtml(cfg.title);
     const escapedPoints = escapeHtml(item.points);
@@ -125,7 +125,7 @@ function renderPodium(items) {
       <div class="podium-avatar-wrapper">
         <img referrerpolicy="no-referrer" src="${avatarImg}" alt="${escapedNome}" class="podium-avatar" onerror="this.onerror=null; this.src='${fallbackImg}';" />
       </div>
-      <h3 class="podium-name">${escapedNome}${seloPlano}</h3>
+      <h3 class="podium-name">${nomeHtml}</h3>
       <p class="podium-title">${escapedTag}${escapedTitle}</p>
       <div class="podium-score">${escapedPoints} pts</div>
       
@@ -216,7 +216,7 @@ function renderTableList(items, isFiltered = false) {
     const rawSubTitle = isTeam ? (item.tag ? `[${item.tag}] ${item.jogos || 'E-Sports'}` : (item.jogos || 'E-Sports')) : (item.regiao || 'Brasil');
     const subTitle = escapeHtml(rawSubTitle);
     const escapedNome = escapeHtml(item.nome);
-    const seloPlano = isTeam ? '' : seloDoJogador(item);
+    const nomeHtml = nomeComPlanoHTML(item.nome, isTeam ? {} : infoDoJogador(item));
     const escapedPoints = escapeHtml(item.points);
     const escapedDisputed = escapeHtml(item.stats.disputed);
     const escapedLeader = escapeHtml(item.leaderName || 'Líder');
@@ -233,7 +233,7 @@ function renderTableList(items, isFiltered = false) {
         <img referrerpolicy="no-referrer" src="${avatarSrc}" alt="${escapedNome}" class="player-img" onerror="this.onerror=null; this.src='${fallbackSrc}';" />
         <div class="player-name-wrapper">
           <span class="player-name">
-            ${escapedNome}${seloPlano}
+            ${nomeHtml}
             ${isCurrentUser ? '<span class="player-badge">VOCÊ</span>' : ''}
           </span>
           <span style="font-size: 11px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;">${subTitle}</span>
@@ -359,10 +359,9 @@ function switchTab(newTab) {
 // ==============================================================================
 // CONSULTA COMPLETA DOS JOGADORES E EQUIPES NO SUPABASE (LEITURA UNIFICADA)
 // ==============================================================================
-// Selo do plano (Pro/Pro+) do jogador; vazio no Grátis
-function seloDoJogador(item) {
-  const plano = (item.email && planosPagos.get(String(item.email).toLowerCase().trim())) || planosPagos.get(String(item.id || ''));
-  return seloPlanoSVG(plano);
+// Plano e cor do nome do jogador ({} no Grátis: sem selo e sem cor)
+function infoDoJogador(item) {
+  return (item.email && planosPagos.get(String(item.email).toLowerCase().trim())) || planosPagos.get(String(item.id || '')) || {};
 }
 
 async function loadRealRankingData() {

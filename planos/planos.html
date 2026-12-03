@@ -141,6 +141,7 @@
       <ul class="plano-beneficios">
         <li><i class="fa-solid fa-check" aria-hidden="true"></i>Torneios ilimitados</li>
         <li><i class="fa-solid fa-check" aria-hidden="true"></i>Selo "V" ao lado do seu nome</li>
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Cor do nome (6 opções)</li>
         <li><i class="fa-solid fa-check" aria-hidden="true"></i>Mais alcance na home e na busca</li>
         <li><i class="fa-solid fa-check" aria-hidden="true"></i>Exportar chave como imagem</li>
       </ul>
@@ -152,14 +153,94 @@
       <h2 class="plano-nome" id="tituloPlanoPlus"><span>Pro+</span><span class="plano-selo" data-selo="pro_plus"></span></h2>
       <p class="plano-preco"><strong>R$ 29,90</strong><span>/mês</span></p>
       <p class="plano-resumo">A experiência completa do VersusHub.</p>
+      <p class="plano-inclui">Tudo do Pro, e mais:</p>
       <ul class="plano-beneficios">
-        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Tudo do Pro</li>
         <li><i class="fa-solid fa-check" aria-hidden="true"></i>Selo dourado ao lado do seu nome</li>
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Banner animado no perfil</li>
         <li><i class="fa-solid fa-check" aria-hidden="true"></i>Navegação sem anúncios</li>
       </ul>
       <button type="button" class="plano-btn" data-acao="plano" data-plano="pro_plus" disabled>Carregando...</button>
     </article>
 
+  </section>
+
+  <!-- COMPARATIVO DOS PLANOS -->
+  <section class="planos-comparativo" aria-labelledby="tituloComparativo">
+    <h2 id="tituloComparativo">Compare os planos</h2>
+    <div class="planos-tabela-wrap" role="region" aria-labelledby="tituloComparativo" tabindex="0">
+      <table class="planos-tabela">
+        <thead>
+          <tr>
+            <th scope="col">Recurso</th>
+            <th scope="col">Grátis</th>
+            <th scope="col" class="col-pro">Pro</th>
+            <th scope="col" class="col-plus">Pro+</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Torneios ativos ao mesmo tempo</th>
+            <td class="texto">Até 2</td>
+            <td class="texto">Ilimitados</td>
+            <td class="texto">Ilimitados</td>
+          </tr>
+          <tr>
+            <th scope="row">Inscrições em torneios e equipes</th>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Perfil público e ranking</th>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Selo "V" ao lado do nome</th>
+            <td class="nao"><span aria-hidden="true">✗</span><span class="planos-sr">Não incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Cor do nome (6 opções)</th>
+            <td class="nao"><span aria-hidden="true">✗</span><span class="planos-sr">Não incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Mais alcance na home e na busca</th>
+            <td class="nao"><span aria-hidden="true">✗</span><span class="planos-sr">Não incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Exportar chave como imagem</th>
+            <td class="nao"><span aria-hidden="true">✗</span><span class="planos-sr">Não incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Selo dourado ao lado do nome</th>
+            <td class="nao"><span aria-hidden="true">✗</span><span class="planos-sr">Não incluído</span></td>
+            <td class="nao"><span aria-hidden="true">✗</span><span class="planos-sr">Não incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Banner animado no perfil</th>
+            <td class="nao"><span aria-hidden="true">✗</span><span class="planos-sr">Não incluído</span></td>
+            <td class="nao"><span aria-hidden="true">✗</span><span class="planos-sr">Não incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Navegação sem anúncios</th>
+            <td class="nao"><span aria-hidden="true">✗</span><span class="planos-sr">Não incluído</span></td>
+            <td class="nao"><span aria-hidden="true">✗</span><span class="planos-sr">Não incluído</span></td>
+            <td class="sim"><span aria-hidden="true">✓</span><span class="planos-sr">Incluído</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </main>
 

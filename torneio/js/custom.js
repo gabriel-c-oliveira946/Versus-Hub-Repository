@@ -1,5 +1,5 @@
 // /torneio/js/custom.js
-import { supabase, enviarNotificacao, imagemParaStorage, planoDoUsuario, aplicarSeloPlano } from '/supabaseClient.js';
+import { supabase, enviarNotificacao, imagemParaStorage, infoPlanoDoUsuario, nomeComPlanoHTML } from '/supabaseClient.js';
 import {
   carregarPartidasTorneio,
   renderizarChaveamentoVisual,
@@ -529,9 +529,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         infoOrganizador.innerHTML = `<i class="fa-solid fa-user-shield" style="color: #ff7300; margin-right: 6px;"></i>Organizador: <strong style="color: #ffffff; margin-left: 4px;">${torneio.criadorEmail}</strong>`;
       }
 
-      // Selo do plano do organizador (Pro/Pro+) ao lado do nome
-      planoDoUsuario({ email: torneio.criadorEmail })
-        .then(plano => aplicarSeloPlano(infoOrganizador.querySelector('strong'), plano))
+      // Nome do organizador com selo (Pro/Pro+) e cor do nome; corta com
+      // reticências se não couber, com o nome completo no title
+      const nomeOrganizador = infoOrganizador.querySelector('strong')?.textContent || '';
+      infoOrganizador.classList.add('vh-linha-nome');
+      infoPlanoDoUsuario({ email: torneio.criadorEmail })
+        .then(info => {
+          const forte = infoOrganizador.querySelector('strong');
+          if (forte && nomeOrganizador) forte.innerHTML = nomeComPlanoHTML(nomeOrganizador, info);
+        })
         .catch(() => {});
     } else {
       infoOrganizador.innerHTML = `<i class="fa-solid fa-shield-halved" style="color: #ff7300; margin-right: 6px;"></i>Organizador: <strong style="color: #ffffff; margin-left: 4px;">VersusHub Oficial</strong>`;

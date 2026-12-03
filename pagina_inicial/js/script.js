@@ -336,6 +336,45 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Menu do usuário: selo à esquerda do nome (com a cor do nome no Pro/Pro+)
+  // e, abaixo, "Plano Pro", "Plano Pro+" ou "Plano Grátis · Conheça os planos".
+  // infoForcada vem da página de planos logo depois de trocar de plano.
+  function desenharPlanoMenu(user, info) {
+    const nomeEl = document.getElementById("vhMenuNome");
+    const planoEl = document.getElementById("vhMenuPlano");
+    if (!nomeEl || !planoEl || !user) return;
+    const plano = info?.plano || "gratis";
+    if (typeof window.nomeComPlanoHTML === "function") {
+      nomeEl.innerHTML = window.nomeComPlanoHTML(user.nome, info || {}, { cortar: true, seloAntes: true });
+    }
+    if (plano === "pro_plus") {
+      planoEl.textContent = "Plano Pro+";
+    } else if (plano === "pro") {
+      planoEl.textContent = "Plano Pro";
+    } else {
+      planoEl.innerHTML = 'Plano Grátis · <a href="/planos/planos.html" class="vh-plano-link">Conheça os planos</a>';
+    }
+  }
+
+  function atualizarPlanoMenu(user, infoForcada) {
+    if (!user) return;
+    if (infoForcada) {
+      import("/supabaseClient.js").then(() => desenharPlanoMenu(user, infoForcada)).catch(() => {});
+      return;
+    }
+    import("/supabaseClient.js")
+      .then(m => m.infoPlanoDoUsuario({ email: user.email, id: user.id }))
+      .then(info => desenharPlanoMenu(user, info))
+      .catch(err => console.warn("[VersusHub Planos] Plano do menu indisponível:", err?.message || err));
+  }
+
+  window.vhAtualizarPlanoMenu = (info) => {
+    try {
+      const u = JSON.parse(localStorage.getItem("vh_loggedUser") || "null");
+      atualizarPlanoMenu(u, info);
+    } catch (e) {}
+  };
+
   // Função para aplicar o estado visual do header
   function aplicarEstadoHeader(user) {
     if (user && user.nome) {
@@ -366,7 +405,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const publicProfileLink = user.id ? `/perfil/perfil-publico.html?id=${encodeURIComponent(user.id)}` : '/perfil/perfil-publico.html';
 
       menuUser.innerHTML = `
-        <li class="vh-user-name"><strong>${user.nome}</strong></li>
+        <li class="vh-user-name">
+          <strong id="vhMenuNome"><span class="vh-nome-plano vh-nome-cortar"><span class="vh-nome-texto" title="${escapeHtml(user.nome)}">${escapeHtml(user.nome)}</span></span></strong>
+          <span class="vh-plano-linha" id="vhMenuPlano"></span>
+        </li>
         <hr>
         <li><a href="${publicProfileLink}" id="linkPerfilPublico"><i class="fa-solid fa-user" style="margin-right: 8px;"></i>Ver Perfil Público</a></li>
         <li><a href="/perfil/perfil.html" id="linkPerfil"><i class="fa-solid fa-pen-to-square" style="margin-right: 8px;"></i>Editar Perfil</a></li>
@@ -377,6 +419,9 @@ document.addEventListener("DOMContentLoaded", () => {
         <li><a href="#" id="trocarConta"><i class="fa-solid fa-arrow-right-arrow-left" style="margin-right: 8px;"></i>Mudar de conta</a></li>
         <li><a href="#" id="sairConta"><i class="fa-solid fa-right-from-bracket" style="margin-right: 8px;"></i>Sair da conta</a></li>
       `;
+
+      // Selo à esquerda do nome e a linha do plano, com o plano lido do banco
+      atualizarPlanoMenu(user);
 
       const linkSair = document.getElementById("sairConta");
       const linkTrocar = document.getElementById("trocarConta");
@@ -1205,6 +1250,11 @@ function renderNotifBellUI() {
         color: #f3f4f6;
         margin: 0 0 2px 0;
         line-height: 1.3;
+        /* nomes longos: reticências, nome completo no title */
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        overflow-wrap: anywhere;
       }
       .vh-notif-msg {
         font-size: 12px;
@@ -1212,6 +1262,12 @@ function renderNotifBellUI() {
         margin: 0 0 4px 0;
         line-height: 1.35;
         word-break: break-word;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .vh-notif-time {
         font-size: 11px;
@@ -1506,8 +1562,8 @@ function atualizarInterfaceNotificacoes(notificacoes) {
           <i class="${iconClass}"></i>
         </div>
         <div class="vh-notif-content">
-          <div class="vh-notif-title">${escapeHtml(n.titulo || 'Notificação')}</div>
-          <div class="vh-notif-msg">${escapeHtml(n.mensagem || '')}</div>
+          <div class="vh-notif-title" title="${escapeHtml(n.titulo || 'Notificação')}">${escapeHtml(n.titulo || 'Notificação')}</div>
+          <div class="vh-notif-msg" title="${escapeHtml(n.mensagem || '')}">${escapeHtml(n.mensagem || '')}</div>
           ${(n.tipo === 'equipe' || (n.titulo && n.titulo.includes('Convite de Equipe'))) ? `
             <div class="vh-notif-actions" style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
               <button type="button" class="btn-notif-aceitar-eq" data-id="${n.id}" data-link="${escapeHtml(href)}" style="background: #059669; border: none; color: #ffffff; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 8px rgba(5,150,105,0.3);">

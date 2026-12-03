@@ -375,3 +375,13 @@ button.btn:active {
   }
 }
 
+
+/* Contador do nome de usuário (máximo 20 caracteres) */
+.contador-nome-cadastro {
+  align-self: flex-end;
+  font-size: 12px;
+  font-weight: 600;
+  color: #9ca3af;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}

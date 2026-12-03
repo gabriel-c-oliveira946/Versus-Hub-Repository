@@ -981,3 +981,23 @@
     white-space: nowrap;
   }
 }
+
+/* ==========================================================================
+   NOME NO RANKING: corta com reticências (title com o nome completo) e o
+   selo do plano fica sempre fora do corte
+   ========================================================================== */
+.player-identity,
+.player-name-wrapper {
+  min-width: 0;
+}
+
+.player-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.podium-name .vh-nome-plano {
+  vertical-align: top;
+}

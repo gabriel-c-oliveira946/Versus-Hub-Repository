@@ -47,7 +47,8 @@
 
                 <form id="formCadastro">
                     <div class="form-field-group">
-                        <input type="text" id="cadNome" placeholder="Nome de Usuário (2 a 33 caracteres)" minlength="2" maxlength="33" required>
+                        <input type="text" id="cadNome" placeholder="Nome de Usuário (2 a 20 caracteres)" aria-label="Nome de Usuário (2 a 20 caracteres)" minlength="2" maxlength="20" required aria-describedby="contadorNomeCadastro">
+                        <span class="contador-nome-cadastro" id="contadorNomeCadastro" aria-live="polite">0/20</span>
                         <div id="nomeErrorMsg" class="form-error-hint" style="display: none;"></div>
                     </div>
                     

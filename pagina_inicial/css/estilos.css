@@ -4415,3 +4415,89 @@ body .botoes_header #criar_header:hover {
     margin-right: auto !important;
   }
 }
+
+/* ==============================================================================
+   NOME COM SELO DO PLANO (Pro / Pro+)
+   Montado por nomeComPlanoHTML (supabaseClient.js). O texto do nome fica num
+   span próprio; o selo fica fora dele e nunca é cortado pelas reticências.
+   ============================================================================== */
+.vh-nome-plano {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: bottom;
+}
+
+.vh-nome-plano .vh-nome-texto {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vh-nome-plano .vh-selo-plano {
+  flex-shrink: 0;
+}
+
+/* Lugares apertados: corta com reticências (o title mostra o nome completo) */
+.vh-nome-plano.vh-nome-cortar .vh-nome-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Página do perfil: nome completo, quebrando a linha se precisar */
+.vh-nome-plano:not(.vh-nome-cortar) {
+  display: inline;
+}
+
+/* Selo à esquerda do nome (menu do header) */
+.vh-nome-plano.vh-selo-antes .vh-selo-plano {
+  margin-left: 0 !important;
+  margin-right: 0.4em;
+}
+
+/* Linha que contém o nome (ex.: "Organizador: Nome") não estoura o card */
+.vh-linha-nome {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.vh-linha-nome > strong {
+  display: flex;
+  min-width: 0;
+}
+
+/* Menu do usuário: nome com selo e, abaixo, a linha do plano */
+#menuUser li.vh-user-name {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+#menuUser li.vh-user-name strong {
+  display: flex;
+  min-width: 0;
+  font-size: 15px;
+}
+
+#menuUser .vh-plano-linha {
+  font-size: 12px;
+  font-weight: 500;
+  color: #9ca3af;
+}
+
+#menuUser li a.vh-plano-link {
+  display: inline;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ff5c5c;
+  text-decoration: underline;
+}
+
+#menuUser li a.vh-plano-link:hover {
+  color: #ffffff;
+}

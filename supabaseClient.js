@@ -75,7 +75,7 @@ export async function ensureUserProfile(user, fallbackData = {}) {
 
     // 2. Extrai nome do user_metadata do Supabase Auth
     const metaNome = user.user_metadata?.nome || user.user_metadata?.display_name || user.user_metadata?.full_name || user.user_metadata?.name;
-    const nomeFinal = (metaNome && metaNome.trim()) ? metaNome.trim() : (email ? email.split('@')[0] : 'Jogador');
+    const nomeFinal = ((metaNome && metaNome.trim()) ? metaNome.trim() : (email ? email.split('@')[0] : 'Jogador')).slice(0, 20);
 
     const novoRegistro = {
       nome: nomeFinal,
@@ -365,26 +365,95 @@ export function aplicarSeloPlano(elemento, plano) {
   if (svg) elemento.insertAdjacentHTML('beforeend', svg);
 }
 
+/**
+ * COR DO NOME (Pro e Pro+). Paleta fixa; todas as cores têm contraste de pelo
+ * menos 4,5:1 sobre o fundo #141419. O banco aceita só estes valores
+ * (gatilho vh_validar_extras_plano).
+ */
+export const CORES_NOME = [
+  { valor: '#FF5C5C', nome: 'Vermelho' },
+  { valor: '#FF9F43', nome: 'Laranja' },
+  { valor: '#FFD43B', nome: 'Dourado' },
+  { valor: '#51CF66', nome: 'Verde' },
+  { valor: '#3BC9DB', nome: 'Ciano' },
+  { valor: '#B197FC', nome: 'Lilás' }
+];
+export const LIMITE_NOME = 20;
+
+export function normalizarCorNome(cor) {
+  const c = String(cor || '').toUpperCase().trim();
+  return CORES_NOME.some(x => x.valor === c) ? c : null;
+}
+
+/**
+ * Plano e cor que valem para exibir o nome: a cor só conta fora do Grátis.
+ */
+export function infoNomePlano(info = {}) {
+  const plano = normalizarPlano(info.plano);
+  return { plano, cor: plano === 'gratis' ? null : normalizarCorNome(info.cor ?? info.cor_nome) };
+}
+
+function escaparHtmlNome(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+/**
+ * HTML do nome com o selo do plano. O texto fica num <span> próprio (com
+ * title = nome completo) e o selo fica fora dele, então nunca é cortado.
+ * cortar: true para lugares apertados (reticências), false para mostrar o
+ * nome completo quebrando a linha (página do perfil).
+ * seloAntes: true para o selo ficar à esquerda do nome (menu do header).
+ */
+export function nomeComPlanoHTML(nome, info = {}, { cortar = true, seloAntes = false } = {}) {
+  const { plano, cor } = infoNomePlano(info);
+  const texto = escaparHtmlNome(nome);
+  const estilo = cor ? ` style="color:${cor}"` : '';
+  const selo = seloPlanoSVG(plano);
+  const nomeHtml = `<span class="vh-nome-texto" title="${texto}"${estilo}>${texto}</span>`;
+  const classes = 'vh-nome-plano' + (cortar ? ' vh-nome-cortar' : '') + (seloAntes ? ' vh-selo-antes' : '');
+  return `<span class="${classes}">${seloAntes ? selo + nomeHtml : nomeHtml + selo}</span>`;
+}
+
+/**
+ * Troca o conteúdo do elemento pelo nome com selo e cor.
+ */
+export function aplicarNomePlano(elemento, nome, info = {}, opcoes = {}) {
+  if (!elemento) return;
+  elemento.innerHTML = nomeComPlanoHTML(nome, info, opcoes);
+}
+
 let _planosPagosPromise = null;
 
 /**
  * Busca uma vez por página quem tem plano pago e devolve um Map com
- * e-mail (minúsculo) e id apontando para o plano. Se o banco ainda não tiver
- * a coluna plano, devolve um Map vazio (ninguém ganha selo, nada quebra).
+ * e-mail (minúsculo) e id apontando para { plano, cor }. Se o banco ainda não
+ * tiver as colunas, devolve o que conseguir (ou um Map vazio): ninguém ganha
+ * selo ou cor, e nada quebra.
  */
 export function carregarPlanosPagos(forcar = false) {
   if (_planosPagosPromise && !forcar) return _planosPagosPromise;
   _planosPagosPromise = (async () => {
     const mapa = new Map();
-    for (const origem of ['usuarios_publicos', 'usuarios']) {
+    const tentativas = [
+      ['usuarios_publicos', 'id, email, plano, cor_nome'],
+      ['usuarios', 'id, email, plano, cor_nome'],
+      ['usuarios_publicos', 'id, email, plano'],
+      ['usuarios', 'id, email, plano']
+    ];
+    for (const [origem, colunas] of tentativas) {
       try {
-        const { data, error } = await supabase.from(origem).select('id, email, plano').neq('plano', 'gratis');
+        const { data, error } = await supabase.from(origem).select(colunas).neq('plano', 'gratis');
         if (error) continue;
         (data || []).forEach(u => {
-          const plano = normalizarPlano(u.plano);
-          if (plano === 'gratis') return;
-          if (u.email) mapa.set(String(u.email).toLowerCase().trim(), plano);
-          if (u.id) mapa.set(String(u.id), plano);
+          const info = infoNomePlano({ plano: u.plano, cor: u.cor_nome });
+          if (info.plano === 'gratis') return;
+          if (u.email) mapa.set(String(u.email).toLowerCase().trim(), info);
+          if (u.id) mapa.set(String(u.id), info);
         });
         return mapa;
       } catch (err) {
@@ -397,12 +466,122 @@ export function carregarPlanosPagos(forcar = false) {
 }
 
 /**
- * Plano de um usuário pelo e-mail e/ou id ('gratis' se não achar).
+ * Plano e cor do nome de um usuário pelo e-mail e/ou id
+ * ({ plano: 'gratis', cor: null } se não achar).
  */
-export async function planoDoUsuario({ email = '', id = '' } = {}) {
+export async function infoPlanoDoUsuario({ email = '', id = '' } = {}) {
   const mapa = await carregarPlanosPagos();
   const chaveEmail = String(email || '').toLowerCase().trim();
-  return (chaveEmail && mapa.get(chaveEmail)) || (id && mapa.get(String(id))) || 'gratis';
+  return (chaveEmail && mapa.get(chaveEmail)) || (id && mapa.get(String(id))) || { plano: 'gratis', cor: null };
+}
+
+/**
+ * Plano de um usuário pelo e-mail e/ou id ('gratis' se não achar).
+ */
+export async function planoDoUsuario(chaves = {}) {
+  return (await infoPlanoDoUsuario(chaves)).plano;
+}
+
+const _extrasCache = new Map();
+const EXTRAS_PADRAO = { plano: 'gratis', cor_nome: null, banner_animado: null, disponivel: false };
+
+/**
+ * Plano, cor do nome e banner animado de UM usuário (página do perfil).
+ * Lê só essas 3 colunas. Se o banco ainda não tiver cor_nome/banner_animado,
+ * lê só o plano e marca disponivel: false. A cor só vale fora do Grátis.
+ */
+export function carregarExtrasPlano({ id = '', email = '' } = {}, forcar = false) {
+  const emailLimpo = String(email || '').toLowerCase().trim();
+  const chave = emailLimpo || String(id || '');
+  if (!chave) return Promise.resolve({ ...EXTRAS_PADRAO });
+  if (!forcar && _extrasCache.has(chave)) return _extrasCache.get(chave);
+  const promessa = (async () => {
+    for (const colunas of ['plano, cor_nome, banner_animado', 'plano']) {
+      try {
+        let consulta = supabase.from('usuarios').select(colunas);
+        consulta = emailLimpo ? consulta.eq('email', emailLimpo) : consulta.eq('id', id);
+        const { data, error } = await consulta.maybeSingle();
+        if (error) continue;
+        const info = infoNomePlano({ plano: data?.plano, cor: data?.cor_nome });
+        return {
+          plano: info.plano,
+          cor_nome: info.cor,
+          banner_animado: data?.banner_animado || null,
+          disponivel: colunas !== 'plano'
+        };
+      } catch (err) {
+        console.warn('[VersusHub Planos] Não foi possível ler os extras do plano:', err?.message || err);
+      }
+    }
+    return { ...EXTRAS_PADRAO };
+  })();
+  _extrasCache.set(chave, promessa);
+  return promessa;
+}
+
+/**
+ * Qual banner mostrar na página do perfil: o animado só no Pro+, só se existir
+ * e só se a pessoa não pediu menos movimento (prefers-reduced-motion).
+ * Em qualquer outro lugar do site use sempre o banner estático (coluna banner).
+ */
+const _menosMovimento = (typeof window !== 'undefined' && window.matchMedia)
+  ? window.matchMedia('(prefers-reduced-motion: reduce)')
+  : null;
+
+export function bannerParaExibir(bannerEstatico, extras = {}) {
+  const reduzir = Boolean(_menosMovimento && _menosMovimento.matches);
+  if (extras.plano === 'pro_plus' && extras.banner_animado && !reduzir) return extras.banner_animado;
+  return bannerEstatico;
+}
+
+/**
+ * Coloca o banner certo num <img> da página do perfil e troca sozinho se a
+ * preferência de movimento do sistema mudar.
+ */
+export function ligarBannerPerfil(img, bannerEstatico, extras = {}) {
+  if (!img) return;
+  img._vhBanner = { bannerEstatico, extras };
+  const atualizar = () => {
+    const dados = img._vhBanner || {};
+    const url = bannerParaExibir(dados.bannerEstatico, dados.extras || {});
+    if (url && img.getAttribute('src') !== url) img.src = url;
+  };
+  atualizar();
+  if (_menosMovimento && !img._vhBannerOuvindo) {
+    img._vhBannerOuvindo = true;
+    if (_menosMovimento.addEventListener) _menosMovimento.addEventListener('change', atualizar);
+    else if (_menosMovimento.addListener) _menosMovimento.addListener(atualizar);
+  }
+}
+
+/**
+ * Envia um arquivo (Blob/File) para o Storage com nome único e cache longo.
+ * Diferente de imagemParaStorage, NÃO cai para Base64: se falhar, lança erro.
+ * Use para imagens novas (banner animado e sua versão estática).
+ * @returns {Promise<string>} URL pública
+ */
+export async function enviarArquivoParaStorage(arquivo, pasta, extensao) {
+  const session = await getActiveSession();
+  const uid = session?.user?.id;
+  if (!uid) throw new Error('Faça login para enviar imagens.');
+  const tipo = arquivo?.type || 'application/octet-stream';
+  const ext = extensao || (tipo === 'image/gif' ? 'gif' : tipo === 'image/png' ? 'png' : tipo === 'image/webp' ? 'webp' : 'jpg');
+  const aleatorio = Math.random().toString(36).slice(2, 8);
+  const caminho = `${pasta}/${uid}/${Date.now()}-${aleatorio}.${ext}`;
+  const { error } = await supabase.storage
+    .from(BUCKET_IMAGENS)
+    .upload(caminho, arquivo, { contentType: tipo, cacheControl: '31536000', upsert: false });
+  if (error) throw new Error(error.message || 'Falha ao enviar a imagem.');
+  const { data } = supabase.storage.from(BUCKET_IMAGENS).getPublicUrl(caminho);
+  if (!data?.publicUrl) throw new Error('Não foi possível obter o endereço da imagem.');
+  return data.publicUrl;
+}
+
+/**
+ * Mesma coisa para uma imagem em data URL (ex.: JPEG gerado num <canvas>).
+ */
+export async function enviarDataUrlParaStorage(dataUrl, pasta) {
+  return enviarArquivoParaStorage(dataUrlParaBlob(dataUrl), pasta);
 }
 
 /**
@@ -437,9 +616,9 @@ export async function preencherOrganizadoresCards(container = document) {
     if (!nome) return;
     el.textContent = 'Organizador: ';
     const forte = document.createElement('strong');
-    forte.textContent = nome;
+    forte.innerHTML = nomeComPlanoHTML(nome, planos.get(email));
     el.appendChild(forte);
-    aplicarSeloPlano(forte, planos.get(email));
+    el.classList.add('vh-linha-nome');
     el.hidden = false;
   });
 }
@@ -448,6 +627,12 @@ if (typeof window !== 'undefined') {
   window.seloPlanoSVG = seloPlanoSVG;
   window.aplicarSeloPlano = aplicarSeloPlano;
   window.planoDoUsuario = planoDoUsuario;
+  window.infoPlanoDoUsuario = infoPlanoDoUsuario;
+  window.nomeComPlanoHTML = nomeComPlanoHTML;
+  window.aplicarNomePlano = aplicarNomePlano;
+  window.carregarExtrasPlano = carregarExtrasPlano;
+  window.CORES_NOME_VH = CORES_NOME;
+  window.ligarBannerPerfil = ligarBannerPerfil;
 }
 
 /**

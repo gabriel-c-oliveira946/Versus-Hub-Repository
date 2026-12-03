@@ -1,7 +1,7 @@
 // /equipes/js/template_equipe.js
 // Detalhes da Equipe conectados diretamente ao Supabase
 
-import { supabase, enviarNotificacao, imagemParaStorage, comprimirImagemCanvas, verificarNomeEquipe, planoDoUsuario, aplicarSeloPlano } from '/supabaseClient.js';
+import { supabase, enviarNotificacao, imagemParaStorage, comprimirImagemCanvas, verificarNomeEquipe, infoPlanoDoUsuario, nomeComPlanoHTML } from '/supabaseClient.js';
 
 // Todas as equipes e membros são carregados exclusivamente do banco de dados (Supabase)
 
@@ -256,12 +256,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       leaderDiv.innerHTML = `
         <a href="${leaderHref}" class="member-link">
           <img referrerpolicy="no-referrer" src="${leaderAvatar}" alt="${leaderName}" onerror="this.src='/image/boneco_logo_ofc.png'">
-          <span><strong>${leaderName}</strong> (Líder)</span>
+          <span class="vh-linha-nome"><strong>${nomeComPlanoHTML(leaderName)}</strong> (Líder)</span>
         </a>
       `;
       membersList.appendChild(leaderDiv);
-      planoDoUsuario({ email: equipe.leaderEmail, id: leaderUser?.id })
-        .then(plano => aplicarSeloPlano(leaderDiv.querySelector('strong'), plano))
+      infoPlanoDoUsuario({ email: equipe.leaderEmail, id: leaderUser?.id })
+        .then(info => { leaderDiv.querySelector('strong').innerHTML = nomeComPlanoHTML(leaderName, info); })
         .catch(() => {});
 
       // 4.2 Renderiza os membros Aceitos reais da equipe
@@ -277,12 +277,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           memberDiv.innerHTML = `
             <a href="/perfil/perfil-publico.html?id=${encodeURIComponent(membroId)}" class="member-link">
               <img referrerpolicy="no-referrer" src="${membroAvatar}" alt="${membroNome}" onerror="this.src='/image/boneco_logo_ofc.png'">
-              <span><strong>${membroNome}</strong> (Membro)</span>
+              <span class="vh-linha-nome"><strong>${nomeComPlanoHTML(membroNome)}</strong> (Membro)</span>
             </a>
           `;
           membersList.appendChild(memberDiv);
-          planoDoUsuario({ email: m.user_email, id: u?.id })
-            .then(plano => aplicarSeloPlano(memberDiv.querySelector('strong'), plano))
+          infoPlanoDoUsuario({ email: m.user_email, id: u?.id })
+            .then(info => { memberDiv.querySelector('strong').innerHTML = nomeComPlanoHTML(membroNome, info); })
             .catch(() => {});
         });
       } else {

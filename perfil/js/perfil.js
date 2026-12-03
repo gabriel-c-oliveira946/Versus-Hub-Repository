@@ -297,18 +297,215 @@ document.addEventListener("DOMContentLoaded", () => {
   let user = { ...loggedUser };
   let isOwner = !hasUrlTarget;
 
-  // Selo do plano (Pro/Pro+) ao lado do nome. Chamado de novo sempre que o
-  // nome é reescrito, porque textContent apaga o selo.
-  function atualizarSeloPerfil(alvo) {
+  // Nome completo com o selo do plano (Pro/Pro+) e a cor do nome. Chamado de
+  // novo sempre que o nome é reescrito, porque textContent apaga o selo.
+  // Também guarda o plano/cor/banner animado do dono do perfil (extrasPerfil),
+  // usados pelo seletor de cor e pelo banner animado.
+  function atualizarSeloPerfil(alvo, nomeExibido) {
     const nomeEl = document.getElementById('displayName');
     if (!nomeEl || !alvo || (!alvo.email && !alvo.id)) return;
-    const chave = String(alvo.email || alvo.id);
+    const nome = nomeExibido || alvo.nome || 'Usuário convidado';
+    const chave = String(alvo.email || alvo.id) + '|' + nome;
     nomeEl.dataset.seloAlvo = chave;
-    import('/supabaseClient.js')
-      .then(m => m.planoDoUsuario({ email: alvo.email, id: alvo.id }).then(plano => {
-        if (nomeEl.dataset.seloAlvo === chave) m.aplicarSeloPlano(nomeEl, plano);
-      }))
+    carregarExtrasPerfil(alvo)
+      .then(extras => {
+        if (nomeEl.dataset.seloAlvo !== chave || typeof window.aplicarNomePlano !== 'function') return;
+        window.aplicarNomePlano(nomeEl, nome, { plano: extras.plano, cor: extras.cor_nome }, { cortar: false });
+
+        // Banner: animado só aqui na página do perfil (Pro+, sem prefers-reduced-motion)
+        const previa = document.getElementById('bannerPreviewImg');
+        if (previa && alvo.banner && typeof window.ligarBannerPerfil === 'function') {
+          window.ligarBannerPerfil(previa, alvo.banner, extras);
+        }
+
+        // Controles de cor do nome e banner animado (só para o dono)
+        if (isOwner) renderizarExtrasDono(extras, nome);
+      })
       .catch(err => console.warn('[VersusHub Planos] Selo do perfil indisponível:', err?.message || err));
+  }
+
+  function carregarExtrasPerfil(alvo, forcar = false) {
+    return import('/supabaseClient.js').then(m => m.carregarExtrasPlano({ email: alvo.email, id: alvo.id }, forcar));
+  }
+
+  // ---------------------------------------------------------------
+  // EXTRAS DO PLANO NO EDITAR PERFIL (cor do nome e banner animado)
+  // ---------------------------------------------------------------
+  let extrasDono = null;
+  let nomeDonoExibido = '';
+
+  function filtroDoDono(consulta) {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (user.id && uuid.test(String(user.id))) return consulta.eq('id', user.id);
+    return consulta.eq('email', String(user.email || '').toLowerCase().trim());
+  }
+
+  function textoStatus(el, msg, tipo = '') {
+    if (!el) return;
+    el.textContent = msg || '';
+    el.className = 'extra-plano-status' + (tipo ? ' ' + tipo : '');
+  }
+
+  // Depois de mudar cor ou banner: recarrega os extras e atualiza nome, menu e prévia
+  async function aposMudarExtras() {
+    const m = await import('/supabaseClient.js');
+    m.carregarPlanosPagos(true);
+    await carregarExtrasPerfil(user, true);
+    atualizarSeloPerfil(user, user.nome);
+    if (typeof window.vhAtualizarPlanoMenu === 'function') window.vhAtualizarPlanoMenu();
+  }
+
+  function desenharPreviaCor(cor) {
+    const previa = document.getElementById('corNomePrevia');
+    if (!previa || typeof window.nomeComPlanoHTML !== 'function' || !extrasDono) return;
+    previa.innerHTML = window.nomeComPlanoHTML(nomeDonoExibido || user.nome || 'Seu nome',
+      { plano: extrasDono.plano === 'gratis' ? 'pro' : extrasDono.plano, cor }, { cortar: false });
+  }
+
+  function renderizarExtrasDono(extras, nome) {
+    extrasDono = extras;
+    nomeDonoExibido = nome;
+    renderizarCorNome();
+    renderizarBannerAnimado();
+  }
+
+  function renderizarCorNome() {
+    const bloco = document.getElementById('corNomeBloco');
+    const opcoes = document.getElementById('corNomeOpcoes');
+    const bloqueado = document.getElementById('corNomeBloqueado');
+    if (!bloco || !opcoes || !extrasDono || !window.CORES_NOME_VH) return;
+
+    const liberado = extrasDono.plano !== 'gratis' && extrasDono.disponivel;
+    bloco.classList.toggle('bloqueado', !liberado);
+    const statusCor = document.getElementById('corNomeStatus');
+    if (statusCor && statusCor.textContent === 'Carregando suas opções...') textoStatus(statusCor, '');
+    if (bloqueado) bloqueado.hidden = liberado;
+
+    const atual = extrasDono.cor_nome || '';
+    const itens = [{ valor: '', nome: 'Padrão (branco)' }, ...window.CORES_NOME_VH];
+    opcoes.innerHTML = itens.map((c, i) => `
+      <label class="cor-nome-opcao" title="${c.nome}">
+        <input type="radio" name="corNome" value="${c.valor}" ${c.valor === atual ? 'checked' : ''} ${liberado ? '' : 'disabled'}>
+        <span class="cor-nome-amostra${c.valor ? '' : ' padrao'}" style="--cor-amostra: ${c.valor || '#ffffff'};" aria-hidden="true"></span>
+        <span class="cor-nome-rotulo">${c.nome}</span>
+      </label>`).join('');
+
+    desenharPreviaCor(liberado ? atual : '#FFD43B');
+
+    opcoes.querySelectorAll('input[name="corNome"]').forEach(input => {
+      input.addEventListener('change', () => salvarCorNome(input.value));
+    });
+  }
+
+  async function salvarCorNome(valor) {
+    const status = document.getElementById('corNomeStatus');
+    if (!extrasDono || extrasDono.plano === 'gratis') return;
+    desenharPreviaCor(valor);
+    const radios = document.querySelectorAll('input[name="corNome"]');
+    radios.forEach(r => { r.disabled = true; });
+    textoStatus(status, 'Salvando a cor...');
+    try {
+      const { supabase } = await import('/supabaseClient.js');
+      const { error } = await filtroDoDono(supabase.from('usuarios').update({ cor_nome: valor || null }));
+      if (error) throw error;
+      extrasDono.cor_nome = valor || null;
+      textoStatus(status, 'Cor do nome salva.', 'ok');
+      await aposMudarExtras();
+    } catch (err) {
+      console.warn('[VersusHub Planos] Erro ao salvar a cor do nome:', err?.message || err);
+      textoStatus(status, err?.message ? `Não foi possível salvar: ${err.message}` : 'Não foi possível salvar a cor agora.', 'erro');
+      const atual = extrasDono.cor_nome || '';
+      radios.forEach(r => { r.checked = r.value === atual; });
+      desenharPreviaCor(atual);
+    } finally {
+      radios.forEach(r => { r.disabled = false; });
+    }
+  }
+
+  function renderizarBannerAnimado() {
+    const btnEnviar = document.getElementById('btnBannerAnimado');
+    const btnRemover = document.getElementById('btnRemoverBannerAnimado');
+    const bloqueado = document.getElementById('bannerAnimadoBloqueado');
+    const guardado = document.getElementById('bannerAnimadoGuardado');
+    const bloco = document.getElementById('bannerAnimadoBloco');
+    if (!btnEnviar || !extrasDono) return;
+
+    const liberado = extrasDono.plano === 'pro_plus' && extrasDono.disponivel;
+    if (bloco) bloco.classList.toggle('bloqueado', !liberado);
+    btnEnviar.disabled = !liberado;
+    if (bloqueado) bloqueado.hidden = liberado;
+    if (btnRemover) btnRemover.hidden = !extrasDono.banner_animado;
+    // Plano caiu, mas o GIF continua guardado (volta a aparecer no Pro+)
+    if (guardado) guardado.hidden = !(extrasDono.banner_animado && !liberado);
+  }
+
+  async function enviarBannerAnimado(arquivo) {
+    const status = document.getElementById('bannerAnimadoStatus');
+    const btnEnviar = document.getElementById('btnBannerAnimado');
+    if (!arquivo || !extrasDono || extrasDono.plano !== 'pro_plus') return;
+    if (arquivo.type !== 'image/gif') {
+      textoStatus(status, 'Envie um arquivo GIF.', 'erro');
+      return;
+    }
+    if (arquivo.size > 2 * 1024 * 1024) {
+      textoStatus(status, 'O GIF pode ter no máximo 2 MB.', 'erro');
+      return;
+    }
+
+    if (btnEnviar) btnEnviar.disabled = true;
+    try {
+      const m = await import('/supabaseClient.js');
+
+      // Versão estática: primeiro quadro desenhado num <canvas> e salvo em JPEG
+      textoStatus(status, 'Gerando a versão estática...');
+      const estatica = await m.comprimirImagemCanvas(arquivo, 600, 300, 0.6);
+      if (!estatica || !estatica.startsWith('data:image/jpeg')) {
+        throw new Error('não foi possível gerar a versão estática do GIF.');
+      }
+
+      // O GIF vai original (sem canvas, para não perder a animação)
+      textoStatus(status, 'Enviando o banner animado...');
+      const [urlAnimado, urlEstatico] = await Promise.all([
+        m.enviarArquivoParaStorage(arquivo, 'banners-perfil', 'gif'),
+        m.enviarDataUrlParaStorage(estatica, 'banners-perfil')
+      ]);
+
+      const { error } = await filtroDoDono(m.supabase.from('usuarios').update({ banner: urlEstatico, banner_animado: urlAnimado }));
+      if (error) throw error;
+
+      user.banner = urlEstatico;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(user)); } catch (e) {}
+      if (bannerPlaceholder) bannerPlaceholder.style.display = 'none';
+      if (bannerPreviewImg) bannerPreviewImg.style.display = 'block';
+      textoStatus(status, 'Banner animado salvo. Ele aparece só na página do seu perfil.', 'ok');
+      await aposMudarExtras();
+    } catch (err) {
+      console.warn('[VersusHub Planos] Erro ao enviar o banner animado:', err?.message || err);
+      textoStatus(status, `Não foi possível enviar: ${err?.message || 'tente de novo em instantes.'}`, 'erro');
+    } finally {
+      renderizarBannerAnimado();
+    }
+  }
+
+  async function removerBannerAnimado(avisoTexto) {
+    const status = document.getElementById('bannerAnimadoStatus');
+    const btnRemover = document.getElementById('btnRemoverBannerAnimado');
+    if (!extrasDono || !extrasDono.banner_animado) return;
+    if (btnRemover) btnRemover.disabled = true;
+    try {
+      const { supabase } = await import('/supabaseClient.js');
+      const { error } = await filtroDoDono(supabase.from('usuarios').update({ banner_animado: null }));
+      if (error) throw error;
+      extrasDono.banner_animado = null;
+      textoStatus(status, avisoTexto || 'Banner animado removido. O perfil mostra a imagem estática.', 'ok');
+      await aposMudarExtras();
+    } catch (err) {
+      console.warn('[VersusHub Planos] Erro ao remover o banner animado:', err?.message || err);
+      textoStatus(status, `Não foi possível remover: ${err?.message || 'tente de novo.'}`, 'erro');
+    } finally {
+      if (btnRemover) btnRemover.disabled = false;
+      renderizarBannerAnimado();
+    }
   }
 
   // Atualiza interface gráfica conforme o dono do perfil e o modo de visualização (visitante vs dono)
@@ -326,8 +523,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Preenche dados visuais do sidebar
     if (displayName) displayName.textContent = nome;
-    atualizarSeloPerfil(targetUser);
+    atualizarSeloPerfil(targetUser, nome);
     if (inputUsername) inputUsername.value = nome;
+    try { atualizarContadorNome(); } catch (e) {}
     if (emailInput) emailInput.value = email;
 
     const emailDisplayVisitor = document.getElementById('emailDisplayVisitor');
@@ -671,7 +869,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // --------- PREENCHE A TELA COM O QUE TEM NO LOCALSTORAGE ---------
 
   displayName.textContent = user.nome || "Usuário convidado";
-  if (!hasUrlTarget) atualizarSeloPerfil(user);
+  if (!hasUrlTarget) atualizarSeloPerfil(user, user.nome || "Usuário convidado");
   inputUsername.value     = user.nome || "";
   emailInput.value        = user.email || "";
   if (inputEmailPerfil) {
@@ -810,7 +1008,14 @@ document.addEventListener("DOMContentLoaded", () => {
       if (window.setCachedImage && user.email) {
         window.setCachedImage(`user_banner_${user.email}`, dataUrl);
       }
-      saveUser(user);
+      await saveUser(user);
+      // Um banner novo escolhido aqui substitui o animado (senão o GIF continuaria aparecendo)
+      if (extrasDono && extrasDono.banner_animado) {
+        await removerBannerAnimado('O banner animado foi trocado por esta imagem.');
+      }
+      if (bannerPreviewImg && typeof window.ligarBannerPerfil === 'function') {
+        window.ligarBannerPerfil(bannerPreviewImg, user.banner || dataUrl, extrasDono || {});
+      }
     } catch (err) {
     }
   }
@@ -820,6 +1025,21 @@ document.addEventListener("DOMContentLoaded", () => {
     inputBannerUpload.addEventListener("change", (e) => {
       handleBannerFile(e.target.files[0]);
     });
+  }
+
+  // --------- BANNER ANIMADO (SÓ PRO+) ---------
+  const inputBannerAnimado = document.getElementById("inputBannerAnimado");
+  const btnBannerAnimado = document.getElementById("btnBannerAnimado");
+  const btnRemoverBannerAnimado = document.getElementById("btnRemoverBannerAnimado");
+  if (btnBannerAnimado && inputBannerAnimado) {
+    btnBannerAnimado.addEventListener("click", () => inputBannerAnimado.click());
+    inputBannerAnimado.addEventListener("change", (e) => {
+      enviarBannerAnimado(e.target.files[0]);
+      e.target.value = "";
+    });
+  }
+  if (btnRemoverBannerAnimado) {
+    btnRemoverBannerAnimado.addEventListener("click", () => removerBannerAnimado());
   }
 
 
@@ -837,12 +1057,31 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // --------- LIMITE DE 20 CARACTERES NO NOME (com contador) ---------
+  // Nomes antigos maiores continuam valendo enquanto não forem alterados.
+  const LIMITE_NOME = 20;
+  const contadorNomePerfil = document.getElementById("contadorNomePerfil");
+  function atualizarContadorNome() {
+    if (!inputUsername || !contadorNomePerfil) return;
+    const tamanho = inputUsername.value.trim().length;
+    const passou = tamanho > LIMITE_NOME;
+    contadorNomePerfil.textContent = `${tamanho}/${LIMITE_NOME}`;
+    contadorNomePerfil.classList.toggle("excedido", passou);
+    contadorNomePerfil.title = passou
+      ? "Seu nome atual passa de 20 caracteres. Ao alterar, use no máximo 20."
+      : "";
+  }
+  if (inputUsername) {
+    inputUsername.addEventListener("input", atualizarContadorNome);
+    atualizarContadorNome();
+  }
+
   if (inputUsername) {
     inputUsername.addEventListener("input", limparErroNicknamePerfil);
     inputUsername.addEventListener("blur", async () => {
       const val = inputUsername.value.trim();
       const nomeAtual = (user.nome || '').trim();
-      if (val && val.length >= 2 && val.length <= 33 && val.toLowerCase() !== nomeAtual.toLowerCase()) {
+      if (val && val.length >= 2 && val.length <= LIMITE_NOME && val.toLowerCase() !== nomeAtual.toLowerCase()) {
         try {
           const { supabase } = await import('/supabaseClient.js');
           const { data: existingPlayer, error: checkErr } = await supabase
@@ -883,9 +1122,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const novaBio   = bioTextarea.value.trim();
 
       if (novoNome) {
-        if (novoNome.length < 2 || novoNome.length > 33) {
+        // Limite de 20 vale para nomes novos; um nome antigo maior pode ficar como está
+        const nomeMudou = novoNome !== (user.nome || '').trim();
+        if (novoNome.length < 2 || (nomeMudou && novoNome.length > LIMITE_NOME)) {
           inputUsername.focus();
-          btnSaveProfile.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Nome deve ter 2 a 33 caracteres';
+          btnSaveProfile.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Nome deve ter 2 a 20 caracteres';
           btnSaveProfile.style.background = "#ef4444";
           setTimeout(() => {
             btnSaveProfile.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Salvar Perfil';
@@ -964,7 +1205,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       displayName.textContent = user.nome || "Usuário convidado";
-      atualizarSeloPerfil(user);
+      atualizarSeloPerfil(user, user.nome);
 
       // Atualiza os textos do topo
       if (spanRegiao) {
@@ -979,6 +1220,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (syncResult && syncResult.isDuplicateNickname) {
         mostrarErroNicknamePerfil('Este nickname já está em uso por outro jogador. Por favor, escolha outro.');
+        return;
+      }
+
+      // Limite de 20 caracteres conferido pelo banco (gatilho vh_validar_nome_usuario)
+      if (syncResult && syncResult.error && String(syncResult.error.hint || '') === 'vh_nome_muito_longo') {
+        mostrarErroNicknamePerfil('O nome pode ter no máximo 20 caracteres.');
+        btnSaveProfile.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Nome deve ter 2 a 20 caracteres';
         return;
       }
 

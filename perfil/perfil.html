@@ -231,8 +231,11 @@
         <div class="section">
           <div class="form-grid">
             <div class="form-block">
-              <label for="inputUsername">Nome de usuário (2 a 33 caracteres)</label>
-              <input class="input-box" id="inputUsername" type="text" placeholder="Seu nome no VersusHub" minlength="2" maxlength="33">
+              <div class="label-com-contador">
+                <label for="inputUsername">Nome de usuário (2 a 20 caracteres)</label>
+                <span class="contador-nome" id="contadorNomePerfil" aria-live="polite">0/20</span>
+              </div>
+              <input class="input-box" id="inputUsername" type="text" placeholder="Seu nome no VersusHub" minlength="2" maxlength="20" aria-describedby="contadorNomePerfil">
               <div id="usernameProfileErrorMsg" class="form-error-hint" style="display: none;"></div>
             </div>
 
@@ -240,6 +243,22 @@
               <label for="inputEmailPerfil">E-mail</label>
               <input class="input-box" id="inputEmailPerfil" type="email" placeholder="seuemail@exemplo.com">
             </div>
+          </div>
+
+          <!-- COR DO NOME (PRO E PRO+) -->
+          <div class="extra-plano-bloco btn-owner-only" id="corNomeBloco">
+            <div class="extra-plano-topo">
+              <span class="extra-plano-titulo" id="corNomeTitulo">Cor do nome</span>
+              <span class="extra-plano-tag">Pro e Pro+</span>
+            </div>
+            <span class="extra-plano-legenda">Prévia</span>
+            <div class="cor-nome-previa" id="corNomePrevia" aria-live="polite"></div>
+            <div class="cor-nome-opcoes" id="corNomeOpcoes" role="radiogroup" aria-labelledby="corNomeTitulo"></div>
+            <p class="extra-plano-status" id="corNomeStatus" role="status">Carregando suas opções...</p>
+            <p class="extra-plano-bloqueado" id="corNomeBloqueado" hidden>
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              Disponível nos planos Pro e Pro+. <a href="/planos/planos.html">Conheça os planos</a>
+            </p>
           </div>
 
           <div class="form-grid" style="margin-top: 20px;">
@@ -411,6 +430,33 @@
               </button>
               <span class="file-name-hint" id="bannerUploadHint">Selecione uma imagem para a capa do seu perfil (Recomendado: 1200x300).</span>
             </div>
+          </div>
+
+          <!-- BANNER ANIMADO (SÓ PRO+) -->
+          <div class="extra-plano-bloco" id="bannerAnimadoBloco">
+            <div class="extra-plano-topo">
+              <span class="extra-plano-titulo">Banner animado (GIF)</span>
+              <span class="extra-plano-tag plus">Pro+</span>
+            </div>
+            <p class="extra-plano-legenda">GIF de até 2 MB. Ele aparece só na página do seu perfil; nos cards, no ranking e nas equipes vai a primeira imagem do GIF.</p>
+            <input type="file" id="inputBannerAnimado" accept="image/gif" hidden>
+            <div class="extra-plano-acoes">
+              <button type="button" class="btn-file-select" id="btnBannerAnimado" disabled>
+                <i class="fa-solid fa-film" aria-hidden="true"></i> Enviar GIF animado
+              </button>
+              <button type="button" class="btn-remover-animado" id="btnRemoverBannerAnimado" hidden>
+                <i class="fa-solid fa-trash" aria-hidden="true"></i> Remover banner animado
+              </button>
+            </div>
+            <p class="extra-plano-status" id="bannerAnimadoStatus" role="status"></p>
+            <p class="extra-plano-bloqueado" id="bannerAnimadoGuardado" hidden>
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              Seu banner animado está guardado e volta a aparecer se você assinar o Pro+. Enquanto isso, o perfil mostra a versão estática.
+            </p>
+            <p class="extra-plano-bloqueado" id="bannerAnimadoBloqueado" hidden>
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              Exclusivo do plano Pro+. <a href="/planos/planos.html">Conheça os planos</a>
+            </p>
           </div>
         </div>
       </div>

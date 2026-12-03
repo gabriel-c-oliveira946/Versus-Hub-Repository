@@ -99,11 +99,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Validação em tempo real do nome de usuário
+  const contadorNome = document.getElementById('contadorNomeCadastro');
+  const atualizarContadorNome = () => {
+    if (!contadorNome || !nomeInput) return;
+    contadorNome.textContent = `${nomeInput.value.trim().length}/20`;
+  };
   if (nomeInput) {
+    atualizarContadorNome();
     nomeInput.addEventListener('input', () => {
+      atualizarContadorNome();
       const val = nomeInput.value.trim();
-      if (val.length > 0 && (val.length < 2 || val.length > 33)) {
-        setFieldError(nomeInput, nomeErrorMsg, 'O nome deve ter entre 2 e 33 caracteres.');
+      if (val.length > 0 && (val.length < 2 || val.length > 20)) {
+        setFieldError(nomeInput, nomeErrorMsg, 'O nome deve ter entre 2 e 20 caracteres.');
       } else {
         clearFieldError(nomeInput, nomeErrorMsg);
       }
@@ -111,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     nomeInput.addEventListener('blur', async () => {
       const val = nomeInput.value.trim();
-      if (val.length >= 2 && val.length <= 33) {
+      if (val.length >= 2 && val.length <= 20) {
         try {
           const { data: existingUser, error: checkError } = await supabase
             .from('usuarios')
@@ -150,8 +157,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!nome) {
       setFieldError(nomeInput, nomeErrorMsg, 'Por favor, informe seu nome de usuário.');
       hasError = true;
-    } else if (nome.length < 2 || nome.length > 33) {
-      setFieldError(nomeInput, nomeErrorMsg, 'O nome deve ter entre 2 e 33 caracteres.');
+    } else if (nome.length < 2 || nome.length > 20) {
+      setFieldError(nomeInput, nomeErrorMsg, 'O nome deve ter entre 2 e 20 caracteres.');
       hasError = true;
     }
 

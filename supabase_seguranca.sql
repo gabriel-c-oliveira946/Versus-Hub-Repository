@@ -28,6 +28,8 @@
 --  13. Cria colunas de torneio que faltavam (limite por equipe, vagas, formato).
 --  14. Planos de assinatura (valores simulados): o plano só muda pela função
 --      vh_assinar_plano, e o plano Grátis tem no máximo 2 torneios ativos.
+--  15. Extras dos planos: cor do nome (Pro e Pro+), banner animado (só Pro+)
+--      e nome com no máximo 20 caracteres (só nomes novos ou editados).
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
@@ -76,6 +78,8 @@ DECLARE
         split_part(v_email, '@', 1)
     );
 BEGIN
+    -- Nome com no máximo 20 caracteres (regra da seção 15)
+    v_nome := left(v_nome, 20);
     IF v_email IS NULL OR v_email = '' THEN
         RETURN NEW;
     END IF;
@@ -1228,6 +1232,92 @@ DROP TRIGGER IF EXISTS vh_limitar_torneios_gratis ON public.torneios;
 CREATE TRIGGER vh_limitar_torneios_gratis
     BEFORE INSERT ON public.torneios
     FOR EACH ROW EXECUTE FUNCTION public.vh_limitar_torneios_gratis();
+
+-- ------------------------------------------------------------------------------
+-- 15. EXTRAS DOS PLANOS E LIMITE DO NOME
+--     - cor_nome: só uma das 6 cores da paleta (todas com contraste de pelo
+--       menos 4,5:1 sobre #141419) e só para 'pro' ou 'pro_plus'. Em qualquer
+--       outro plano a cor é gravada como NULL (inclusive quando o plano cai).
+--     - banner_animado: URL do GIF no Storage. Só pode ser gravado (criado ou
+--       trocado) por quem é 'pro_plus'; remover (NULL) é sempre permitido.
+--       Se o plano cair, o valor fica guardado e o site mostra o banner estático.
+--     - nome: no máximo 20 caracteres, conferido só ao criar o perfil ou ao
+--       trocar o nome. Nomes antigos maiores continuam como estão.
+--     Os gatilhos rodam depois de vh_proteger_plano (ordem alfabética), então
+--     enxergam o plano verdadeiro do usuário.
+-- ------------------------------------------------------------------------------
+ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS cor_nome TEXT;
+ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS banner_animado TEXT;
+
+CREATE OR REPLACE FUNCTION public.vh_validar_extras_plano()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_plano TEXT := coalesce(NEW.plano, 'gratis');
+BEGIN
+    -- Cor do nome
+    NEW.cor_nome := nullif(upper(btrim(coalesce(NEW.cor_nome, ''))), '');
+    IF v_plano NOT IN ('pro', 'pro_plus') THEN
+        NEW.cor_nome := NULL;
+    ELSIF NEW.cor_nome IS NOT NULL
+      AND NEW.cor_nome NOT IN ('#FF5C5C', '#FF9F43', '#FFD43B', '#51CF66', '#3BC9DB', '#B197FC') THEN
+        RAISE EXCEPTION 'Cor do nome inválida. Escolha uma das 6 cores da paleta.'
+            USING HINT = 'vh_cor_nome_invalida';
+    END IF;
+
+    -- Banner animado
+    NEW.banner_animado := nullif(btrim(coalesce(NEW.banner_animado, '')), '');
+    IF NEW.banner_animado IS NOT NULL
+       AND (TG_OP = 'INSERT' OR NEW.banner_animado IS DISTINCT FROM OLD.banner_animado) THEN
+        IF v_plano <> 'pro_plus' THEN
+            RAISE EXCEPTION 'O banner animado é exclusivo do plano Pro+.'
+                USING HINT = 'vh_banner_animado_pro_plus';
+        END IF;
+        IF NEW.banner_animado !~* '^https://[^/]+/storage/v1/object/public/' THEN
+            RAISE EXCEPTION 'O banner animado precisa ser um arquivo enviado ao Storage.'
+                USING HINT = 'vh_banner_animado_storage';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS vh_validar_extras_plano ON public.usuarios;
+CREATE TRIGGER vh_validar_extras_plano
+    BEFORE INSERT OR UPDATE ON public.usuarios
+    FOR EACH ROW EXECUTE FUNCTION public.vh_validar_extras_plano();
+
+CREATE OR REPLACE FUNCTION public.vh_validar_nome_usuario()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'UPDATE' AND NEW.nome IS NOT DISTINCT FROM OLD.nome THEN
+        RETURN NEW; -- nome não mudou (nomes antigos ficam como estão)
+    END IF;
+    -- Upsert (INSERT ... ON CONFLICT) de um perfil que já existe com o mesmo
+    -- nome: o gatilho de INSERT roda antes do conflito, então confere aqui.
+    IF TG_OP = 'INSERT' AND EXISTS (
+        SELECT 1 FROM public.usuarios u
+         WHERE (u.id = NEW.id OR lower(trim(u.email)) = lower(trim(NEW.email)))
+           AND u.nome = NEW.nome
+    ) THEN
+        RETURN NEW;
+    END IF;
+    IF char_length(btrim(coalesce(NEW.nome, ''))) > 20 THEN
+        RAISE EXCEPTION 'O nome pode ter no máximo 20 caracteres.'
+            USING HINT = 'vh_nome_muito_longo';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS vh_validar_nome_usuario ON public.usuarios;
+CREATE TRIGGER vh_validar_nome_usuario
+    BEFORE INSERT OR UPDATE OF nome ON public.usuarios
+    FOR EACH ROW EXECUTE FUNCTION public.vh_validar_nome_usuario();
 
 -- Avisa a API do Supabase para enxergar as colunas novas na hora
 NOTIFY pgrst, 'reload schema';

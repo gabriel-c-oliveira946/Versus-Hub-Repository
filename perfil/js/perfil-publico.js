@@ -1,5 +1,5 @@
 // /perfil/js/perfil-publico.js
-import { supabase, planoDoUsuario, aplicarSeloPlano } from '/supabaseClient.js';
+import { supabase, aplicarNomePlano, carregarExtrasPlano, ligarBannerPerfil } from '/supabaseClient.js';
 
 function safeNum(val) {
   if (val === null || val === undefined || val === '') return 0;
@@ -37,6 +37,18 @@ function normalizeText(str) {
 
 
 
+// Plano, cor do nome e banner animado do jogador (só 3 colunas)
+function carregarExtrasPerfilPublico(userData) {
+  return carregarExtrasPlano({ email: userData.email, id: userData.id });
+}
+
+// Banner animado (Pro+) só aqui na página do perfil; sem ele, o estático
+function aplicarBannerAnimadoPublico(userData, extras) {
+  const bannerEl = document.getElementById('profileBannerImg');
+  if (!bannerEl) return;
+  ligarBannerPerfil(bannerEl, userData.banner || '/images/torneio_csgo2.webp', extras);
+}
+
 // Exibe mensagem amigavel caso o ID seja invalido ou o jogador nao seja encontrado
 function showNotFound() {
   const notFoundEl = document.getElementById('playerNotFound');
@@ -61,8 +73,11 @@ async function renderPublicProfile(userData) {
   const profileName = document.getElementById('profileName');
   if (profileName) {
     profileName.textContent = nomeExibicao;
-    planoDoUsuario({ email: userData.email, id: userData.id })
-      .then(plano => aplicarSeloPlano(profileName, plano))
+    carregarExtrasPerfilPublico(userData)
+      .then(extras => {
+        aplicarNomePlano(profileName, nomeExibicao, { plano: extras.plano, cor: extras.cor_nome }, { cortar: false });
+        aplicarBannerAnimadoPublico(userData, extras);
+      })
       .catch(() => {});
   }
 

@@ -295,7 +295,8 @@ function abrirModal(planoDestino) {
 
       estado.plano = planoDestino;
       estado.planoDesde = voltandoAoGratis ? null : new Date().toISOString();
-      carregarPlanosPagos(true); // selos da página passam a usar o plano novo
+      // selos da página e do menu do usuário passam a usar o plano novo
+      carregarPlanosPagos(true).then(() => window.vhAtualizarPlanoMenu?.()).catch(() => {});
       btnConfirmar.disabled = false;
       fecharModal();
       renderizar();
