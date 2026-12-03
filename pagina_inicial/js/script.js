@@ -372,6 +372,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <li><a href="/perfil/perfil.html" id="linkPerfil"><i class="fa-solid fa-pen-to-square" style="margin-right: 8px;"></i>Editar Perfil</a></li>
         <li><a href="/gerenciartorneios/gerentornindex.html"><i class="fa-solid fa-file-invoice" style="margin-right: 8px;"></i>Gerenciar Torneios</a></li>
         <li><a href="/equipes/gerenciar_equipes.html"><i class="fa-solid fa-list-check" style="margin-right: 8px;"></i>Gerenciar Equipes</a></li>
+        <li><a href="/planos/planos.html"><i class="fa-solid fa-gem" style="margin-right: 8px;"></i>Planos</a></li>
         <hr>
         <li><a href="#" id="trocarConta"><i class="fa-solid fa-arrow-right-arrow-left" style="margin-right: 8px;"></i>Mudar de conta</a></li>
         <li><a href="#" id="sairConta"><i class="fa-solid fa-right-from-bracket" style="margin-right: 8px;"></i>Sair da conta</a></li>
@@ -434,6 +435,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <hr>
         <li><a href="/gerenciartorneios/gerentornindex.html"><i class="fa-solid fa-file-invoice" style="margin-right: 8px;"></i>Gerenciar Torneios</a></li>
         <li><a href="/equipes/gerenciar_equipes.html"><i class="fa-solid fa-list-check" style="margin-right: 8px;"></i>Gerenciar Equipes</a></li>
+        <li><a href="/planos/planos.html"><i class="fa-solid fa-gem" style="margin-right: 8px;"></i>Planos</a></li>
       `;
     }
   }
@@ -713,12 +715,18 @@ document.addEventListener('DOMContentLoaded', () => {
               <h2>${nomeSeguro}</h2>
               <p class="jogo">Jogo: ${jogoSeguro} • ${catSegura} • ${platSegura}</p>
               <p class="data">Início: ${t.data || 'Em breve'}</p>
+              ${t.criadorEmail ? `<p class="data card-organizador" data-email="${escapeHtml(t.criadorEmail)}" hidden></p>` : ''}
               <p class="status ${statusClass}">${statusTexto}</p>
               <a href="${link}"><button class="btn-detalhes">Ver detalhes</button></a>
             </div>
           </article>
         `;
       }).join('');
+
+      // Organizador (com selo Pro/Pro+) preenchido depois, numa consulta só
+      import('/supabaseClient.js')
+        .then(m => m.preencherOrganizadoresCards(gridTorneiosHome))
+        .catch(err => console.warn('[VersusHub Planos] Organizadores dos cards indisponíveis:', err?.message || err));
 
       gridTorneiosHome.style.display = 'grid';
       gridTorneiosHome.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
@@ -729,7 +737,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function construirQueryGrid(supabaseClient, categoria, termo) {
     let query = supabaseClient
       .from('torneios')
-      .select('id, nome, jogo, status, statusClass, data, banner');
+      .select('id, nome, jogo, status, statusClass, data, banner, criadorEmail');
 
     // 1. Filtragem por categoria no Supabase
     if (categoria) {

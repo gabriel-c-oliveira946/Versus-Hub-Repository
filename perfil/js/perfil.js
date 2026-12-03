@@ -297,6 +297,20 @@ document.addEventListener("DOMContentLoaded", () => {
   let user = { ...loggedUser };
   let isOwner = !hasUrlTarget;
 
+  // Selo do plano (Pro/Pro+) ao lado do nome. Chamado de novo sempre que o
+  // nome é reescrito, porque textContent apaga o selo.
+  function atualizarSeloPerfil(alvo) {
+    const nomeEl = document.getElementById('displayName');
+    if (!nomeEl || !alvo || (!alvo.email && !alvo.id)) return;
+    const chave = String(alvo.email || alvo.id);
+    nomeEl.dataset.seloAlvo = chave;
+    import('/supabaseClient.js')
+      .then(m => m.planoDoUsuario({ email: alvo.email, id: alvo.id }).then(plano => {
+        if (nomeEl.dataset.seloAlvo === chave) m.aplicarSeloPlano(nomeEl, plano);
+      }))
+      .catch(err => console.warn('[VersusHub Planos] Selo do perfil indisponível:', err?.message || err));
+  }
+
   // Atualiza interface gráfica conforme o dono do perfil e o modo de visualização (visitante vs dono)
   function atualizarInterfaceDonoPerfil(targetUser, isOwnerMode) {
     if (!targetUser) return;
@@ -312,6 +326,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Preenche dados visuais do sidebar
     if (displayName) displayName.textContent = nome;
+    atualizarSeloPerfil(targetUser);
     if (inputUsername) inputUsername.value = nome;
     if (emailInput) emailInput.value = email;
 
@@ -656,6 +671,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // --------- PREENCHE A TELA COM O QUE TEM NO LOCALSTORAGE ---------
 
   displayName.textContent = user.nome || "Usuário convidado";
+  if (!hasUrlTarget) atualizarSeloPerfil(user);
   inputUsername.value     = user.nome || "";
   emailInput.value        = user.email || "";
   if (inputEmailPerfil) {
@@ -948,6 +964,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       displayName.textContent = user.nome || "Usuário convidado";
+      atualizarSeloPerfil(user);
 
       // Atualiza os textos do topo
       if (spanRegiao) {

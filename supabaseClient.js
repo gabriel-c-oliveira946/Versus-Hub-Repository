@@ -327,6 +327,130 @@ export async function inserirComColunasDisponiveis(tabela, registro, maxTentativ
 }
 
 /**
+ * PLANOS DE ASSINATURA (valores simulados)
+ * O plano fica em public.usuarios.plano ('gratis', 'pro' ou 'pro_plus') e só
+ * muda pela função vh_assinar_plano do banco (supabase_seguranca.sql).
+ */
+export const PLANOS_VALIDOS = ['gratis', 'pro', 'pro_plus'];
+export const LIMITE_TORNEIOS_GRATIS = 2;
+
+export function normalizarPlano(plano) {
+  const p = String(plano || '').toLowerCase().trim();
+  return PLANOS_VALIDOS.includes(p) ? p : 'gratis';
+}
+
+/**
+ * Devolve o SVG do selo "V" para o plano (texto HTML), ou '' no Grátis.
+ * Pro: cor de destaque do tema. Pro+: dourado.
+ */
+export function seloPlanoSVG(plano) {
+  const p = normalizarPlano(plano);
+  if (p === 'gratis') return '';
+  const ehPlus = p === 'pro_plus';
+  const rotulo = ehPlus ? 'Selo Pro+' : 'Selo Pro';
+  const fundo = ehPlus ? '#f59e0b' : '#d41111';
+  const borda = ehPlus ? '#fbbf24' : '#ff3b30';
+  const letra = ehPlus ? '#1a1a24' : '#ffffff';
+  return `<svg class="vh-selo-plano vh-selo-${p}" role="img" aria-label="${rotulo}" viewBox="0 0 24 24" width="1em" height="1em" style="display:inline-block;vertical-align:-0.15em;margin-left:0.35em;flex-shrink:0;min-width:14px;min-height:14px;"><title>${rotulo}</title><path d="M12 1.6 20.6 5v6.4c0 5.3-3.6 9.4-8.6 10.9-5-1.5-8.6-5.6-8.6-10.9V5Z" fill="${fundo}" stroke="${borda}" stroke-width="1.2" stroke-linejoin="round"/><path d="M7.6 7.8 12 16.6l4.4-8.8" fill="none" stroke="${letra}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+/**
+ * Coloca (ou troca) o selo dentro do elemento, depois do texto do nome.
+ * No Grátis só remove um selo antigo, se houver.
+ */
+export function aplicarSeloPlano(elemento, plano) {
+  if (!elemento) return;
+  elemento.querySelectorAll(':scope > .vh-selo-plano').forEach(el => el.remove());
+  const svg = seloPlanoSVG(plano);
+  if (svg) elemento.insertAdjacentHTML('beforeend', svg);
+}
+
+let _planosPagosPromise = null;
+
+/**
+ * Busca uma vez por página quem tem plano pago e devolve um Map com
+ * e-mail (minúsculo) e id apontando para o plano. Se o banco ainda não tiver
+ * a coluna plano, devolve um Map vazio (ninguém ganha selo, nada quebra).
+ */
+export function carregarPlanosPagos(forcar = false) {
+  if (_planosPagosPromise && !forcar) return _planosPagosPromise;
+  _planosPagosPromise = (async () => {
+    const mapa = new Map();
+    for (const origem of ['usuarios_publicos', 'usuarios']) {
+      try {
+        const { data, error } = await supabase.from(origem).select('id, email, plano').neq('plano', 'gratis');
+        if (error) continue;
+        (data || []).forEach(u => {
+          const plano = normalizarPlano(u.plano);
+          if (plano === 'gratis') return;
+          if (u.email) mapa.set(String(u.email).toLowerCase().trim(), plano);
+          if (u.id) mapa.set(String(u.id), plano);
+        });
+        return mapa;
+      } catch (err) {
+        console.warn('[VersusHub Planos] Não foi possível ler os planos:', err?.message || err);
+      }
+    }
+    return mapa;
+  })();
+  return _planosPagosPromise;
+}
+
+/**
+ * Plano de um usuário pelo e-mail e/ou id ('gratis' se não achar).
+ */
+export async function planoDoUsuario({ email = '', id = '' } = {}) {
+  const mapa = await carregarPlanosPagos();
+  const chaveEmail = String(email || '').toLowerCase().trim();
+  return (chaveEmail && mapa.get(chaveEmail)) || (id && mapa.get(String(id))) || 'gratis';
+}
+
+/**
+ * Preenche as linhas de organizador dos cards de torneio. Cada card deixa um
+ * <p class="card-organizador" data-email="..." hidden></p>; aqui o nome é
+ * buscado de uma vez para todos os cards e o selo entra ao lado do nome.
+ * Se o nome não for encontrado, a linha continua escondida.
+ */
+export async function preencherOrganizadoresCards(container = document) {
+  if (!container) return;
+  const linhas = Array.from(container.querySelectorAll('.card-organizador[data-email]:not([data-preenchido])'));
+  if (!linhas.length) return;
+  linhas.forEach(el => el.setAttribute('data-preenchido', '1'));
+
+  const emails = [...new Set(linhas.map(el => String(el.dataset.email || '').toLowerCase().trim()).filter(Boolean))];
+  if (!emails.length) return;
+
+  const nomes = new Map();
+  try {
+    const { data, error } = await supabase.from('usuarios').select('email, nome').in('email', emails);
+    if (!error) (data || []).forEach(u => {
+      if (u.email && u.nome) nomes.set(String(u.email).toLowerCase().trim(), u.nome);
+    });
+  } catch (err) {
+    console.warn('[VersusHub Planos] Não foi possível buscar os organizadores:', err?.message || err);
+  }
+  const planos = await carregarPlanosPagos();
+
+  linhas.forEach(el => {
+    const email = String(el.dataset.email || '').toLowerCase().trim();
+    const nome = nomes.get(email);
+    if (!nome) return;
+    el.textContent = 'Organizador: ';
+    const forte = document.createElement('strong');
+    forte.textContent = nome;
+    el.appendChild(forte);
+    aplicarSeloPlano(forte, planos.get(email));
+    el.hidden = false;
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.seloPlanoSVG = seloPlanoSVG;
+  window.aplicarSeloPlano = aplicarSeloPlano;
+  window.planoDoUsuario = planoDoUsuario;
+}
+
+/**
  * Sanitiza o objeto de usuário removendo qualquer campo sensível de senha ou token
  */
 export function sanitizeUserForStorage(user) {

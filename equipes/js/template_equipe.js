@@ -1,7 +1,7 @@
 // /equipes/js/template_equipe.js
 // Detalhes da Equipe conectados diretamente ao Supabase
 
-import { supabase, enviarNotificacao, imagemParaStorage, comprimirImagemCanvas, verificarNomeEquipe } from '/supabaseClient.js';
+import { supabase, enviarNotificacao, imagemParaStorage, comprimirImagemCanvas, verificarNomeEquipe, planoDoUsuario, aplicarSeloPlano } from '/supabaseClient.js';
 
 // Todas as equipes e membros são carregados exclusivamente do banco de dados (Supabase)
 
@@ -260,6 +260,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         </a>
       `;
       membersList.appendChild(leaderDiv);
+      planoDoUsuario({ email: equipe.leaderEmail, id: leaderUser?.id })
+        .then(plano => aplicarSeloPlano(leaderDiv.querySelector('strong'), plano))
+        .catch(() => {});
 
       // 4.2 Renderiza os membros Aceitos reais da equipe
       if (aceitosSemLider.length > 0) {
@@ -278,6 +281,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             </a>
           `;
           membersList.appendChild(memberDiv);
+          planoDoUsuario({ email: m.user_email, id: u?.id })
+            .then(plano => aplicarSeloPlano(memberDiv.querySelector('strong'), plano))
+            .catch(() => {});
         });
       } else {
         const noMembersP = document.createElement('p');

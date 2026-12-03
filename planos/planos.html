@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planos - VersusHub</title>
+
+  <!-- CSS global -->
+  <link rel="stylesheet" href="/pagina_inicial/css/estilos.css">
+  <!-- CSS específico desta página -->
+  <link rel="stylesheet" href="/planos/css/planos.css">
+  <link rel="icon" href="/image/logo.png" sizes="32x32">
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <nav class="navbar">
+
+      <!-- ESQUERDA: menu + logo -->
+      <div class="header-left">
+
+        <!-- Botão do menu lateral (hambúrguer) -->
+        <button id="menuToggle" class="menu-button" aria-label="Abrir menu lateral">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="menu-svg"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+
+        <!-- LOGO -->
+        <div class="logo_header">
+          <a href="/">
+            <img referrerpolicy="no-referrer" src="/image/logo%20plus%20tipo%20textura.png" alt="VersusHub">
+          </a>
+        </div>
+
+      </div>
+
+      <!-- CENTRO: botões principais -->
+      <div class="botoes_header">
+        <a href="/aovivo/aovivo.html"><button id="aovivo_header">Ao Vivo</button></a>
+        <a href="/criar_torneio/criar_torneio.html"><button id="criar_header">Criar Torneio</button></a>
+        <a href="/equipes/equipes.html"><button id="equipes_header">Equipes</button></a>
+      </div>
+
+      <!-- DIREITA: pesquisa + entrar + cadastrar + usuário -->
+      <div class="header-right">
+
+        <!-- BOTÕES À DIREITA -->
+        <a href="/login/login.html" id="btentrar">Entrar</a>
+        <a href="/cadastro/cadastro.html" id="btcadastrar">Cadastrar-se</a>
+
+        <!-- ÍCONE DO USUÁRIO -->
+        <div class="user-icon">
+          <img referrerpolicy="no-referrer" src="/image/boneco_logo_ofc.png" alt="Usuário" id="userBtn">
+
+          <ul id="menuUser" class="hidden">
+            <li>
+              <a href="/login/login.html"><i class="fa-solid fa-right-to-bracket" style="margin-right: 8px;"></i>Login</a>
+            </li>
+            <hr>
+            <li>
+              <a href="/cadastro/cadastro.html"><i class="fa-solid fa-user-plus" style="margin-right: 8px;"></i>Cadastro</a>
+            </li>
+            <hr>
+            <li>
+              <a href="/gerenciartorneios/gerentornindex.html"><i class="fa-solid fa-file-invoice" style="margin-right: 8px;"></i>Gerenciar Torneios</a>
+            </li>
+            <li>
+              <a href="/equipes/gerenciar_equipes.html"><i class="fa-solid fa-list-check" style="margin-right: 8px;"></i>Gerenciar Equipes</a>
+            </li>
+          </ul>
+        </div>
+
+      </div>
+
+    </nav>
+  </header>
+  <!-- FIM HEADER -->
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="sidebar">
+    <h2 class="sidebar-title"></h2>
+    <nav class="sidebar-nav">
+      <a href="/"><i class="fa-solid fa-house" style="margin-right: 10px; width: 16px; text-align: center;"></i>Início</a>
+      <a href="/pagina_inicial/torneios.html"><i class="fa-solid fa-trophy" style="margin-right: 10px; width: 16px; text-align: center;"></i>Todos os torneios</a>
+      <a href="/aovivo/aovivo.html"><i class="fa-solid fa-tower-broadcast" style="margin-right: 10px; width: 16px; text-align: center;"></i>Torneios ao vivo</a>
+      <a href="/criar_torneio/criar_torneio.html"><i class="fa-solid fa-award" style="margin-right: 10px; width: 16px; text-align: center;"></i>Criar Torneio</a>
+      <a href="/equipes/equipes.html"><i class="fa-solid fa-users" style="margin-right: 10px; width: 16px; text-align: center;"></i>Equipes</a>
+      <a href="/ranking.html"><i class="fa-solid fa-users-viewfinder" style="margin-right: 10px; width: 16px; text-align: center;"></i>Jogadores e Ranking</a>
+      <a href="/gerenciartorneios/gerentornindex.html"><i class="fa-solid fa-file-invoice" style="margin-right: 10px; width: 16px; text-align: center;"></i>Gerenciar torneios</a>
+      <a href="/equipes/gerenciar_equipes.html"><i class="fa-solid fa-list-check" style="margin-right: 10px; width: 16px; text-align: center;"></i>Gerenciar Equipes</a>
+      <a href="/termos/termos.html"><i class="fa-solid fa-briefcase" style="margin-right: 10px; width: 16px; text-align: center;"></i>Termos de Uso</a>
+      <a href="/feedback/feedback.html"><i class="fa-solid fa-star" style="margin-right: 10px; width: 16px; text-align: center;"></i>Enviar feedback / Sugestão</a>
+    </nav>
+  </aside>
+
+  <!-- efeito da tela ficar escura no fundo -->
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+  <!-- FIM SIDEBAR -->
+
+
+<main class="planos-main">
+
+  <!-- CABEÇALHO DA PÁGINA -->
+  <section class="planos-header">
+    <h1>Planos</h1>
+    <p>Escolha o plano que combina com os seus torneios. Você pode trocar ou voltar ao Grátis quando quiser.</p>
+    <div class="planos-aviso-simulado" role="note">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      <span>Valores simulados – pagamento real via Mercado Pago na versão final</span>
+    </div>
+  </section>
+
+  <!-- ESTADO DA PÁGINA: carregando, erro ou não logado -->
+  <div id="planosEstado" class="planos-estado" role="status" aria-live="polite">
+    <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+    <span>Carregando seu plano...</span>
+  </div>
+
+  <!-- COLUNAS DOS PLANOS -->
+  <section class="planos-grid" id="planosGrid" aria-busy="true">
+
+    <article class="plano-card" data-plano="gratis" aria-labelledby="tituloPlanoGratis">
+      <span class="plano-tag-atual" hidden>Seu plano atual</span>
+      <h2 class="plano-nome" id="tituloPlanoGratis">Grátis</h2>
+      <p class="plano-preco"><strong>R$ 0</strong></p>
+      <p class="plano-resumo">Para quem está começando a organizar.</p>
+      <ul class="plano-beneficios">
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Até 2 torneios ativos ao mesmo tempo</li>
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Inscrições em torneios e equipes</li>
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Perfil público e ranking</li>
+      </ul>
+      <button type="button" class="plano-btn" data-acao="plano" data-plano="gratis" disabled>Carregando...</button>
+    </article>
+
+    <article class="plano-card plano-card-pro" data-plano="pro" aria-labelledby="tituloPlanoPro">
+      <span class="plano-tag-atual" hidden>Seu plano atual</span>
+      <h2 class="plano-nome" id="tituloPlanoPro"><span>Pro</span><span class="plano-selo" data-selo="pro"></span></h2>
+      <p class="plano-preco"><strong>R$ 19,90</strong><span>/mês</span></p>
+      <p class="plano-resumo">Para organizadores que querem crescer.</p>
+      <ul class="plano-beneficios">
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Torneios ilimitados</li>
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Selo "V" ao lado do seu nome</li>
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Mais alcance na home e na busca</li>
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Exportar chave como imagem</li>
+      </ul>
+      <button type="button" class="plano-btn" data-acao="plano" data-plano="pro" disabled>Carregando...</button>
+    </article>
+
+    <article class="plano-card plano-card-plus" data-plano="pro_plus" aria-labelledby="tituloPlanoPlus">
+      <span class="plano-tag-atual" hidden>Seu plano atual</span>
+      <h2 class="plano-nome" id="tituloPlanoPlus"><span>Pro+</span><span class="plano-selo" data-selo="pro_plus"></span></h2>
+      <p class="plano-preco"><strong>R$ 29,90</strong><span>/mês</span></p>
+      <p class="plano-resumo">A experiência completa do VersusHub.</p>
+      <ul class="plano-beneficios">
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Tudo do Pro</li>
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Selo dourado ao lado do seu nome</li>
+        <li><i class="fa-solid fa-check" aria-hidden="true"></i>Navegação sem anúncios</li>
+      </ul>
+      <button type="button" class="plano-btn" data-acao="plano" data-plano="pro_plus" disabled>Carregando...</button>
+    </article>
+
+  </section>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div id="footer_content">
+    <div id="footer_logo">
+      <img referrerpolicy="no-referrer" src="/image/logo.png" alt="VersusHub" id="logofooter">
+    </div>
+
+    <div id="footer_sobrenos">
+      <h1>Sobre Nós</h1>
+      <p>O Versus Hub conecta jogadores, equipes e organizadores em um ambiente competitivo completo.</p>
+    </div>
+
+    <div id="footer_versushub">
+      <h1>Versus Hub</h1>
+      <p><br>Torneios | Equipes | Rankings <br>Suporte ativo todos os dias</p>
+    </div>
+
+    <div id="footer_politicas">
+      <h1>Políticas</h1><br>
+      <li><a href="/termos/termos.html#termos" style="text-decoration: none; color: inherit;">Termos de uso</a></li><br>
+      <li><a href="/termos/termos.html#privacidade" style="text-decoration: none; color: inherit;">Política de Privacidade</a></li><br>
+      <li><a href="/termos/termos.html#termos" style="text-decoration: none; color: inherit;">Regras e Premiações</a></li>
+    </div>
+  </div>
+</footer>
+
+
+<!-- JS -->
+<script src="/pagina_inicial/js/script.js"></script>
+<script type="module" src="/planos/js/planos.js"></script>
+
+</body>
+</html>

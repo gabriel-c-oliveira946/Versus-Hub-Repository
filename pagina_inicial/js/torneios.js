@@ -1,7 +1,7 @@
 // /pagina_inicial/js/torneios.js
 // Pesquisa e filtros assíncronos diretamente integrados com o Supabase
 
-import { supabase } from '/supabaseClient.js';
+import { supabase, preencherOrganizadoresCards } from '/supabaseClient.js';
 
 // Limpeza preventiva total de torneios estáticos
 
@@ -91,12 +91,16 @@ document.addEventListener('DOMContentLoaded', () => {
             <h2>${t.nome}</h2>
             <p class="jogo">Jogo: ${t.jogo || 'Geral'} • ${(t.categoria || 'Competitivo').toUpperCase()} • ${(t.plataforma || 'Multi').toUpperCase()}</p>
             <p class="data">Início: ${t.data || 'Em breve'}</p>
+            ${t.criadorEmail ? `<p class="data card-organizador" data-email="${String(t.criadorEmail).replace(/"/g, '&quot;')}" hidden></p>` : ''}
             <p class="status ${statusClass}">${statusTexto}</p>
             <a href="${link}"><button class="btn-detalhes">Ver detalhes</button></a>
           </div>
         </article>
       `;
     }).join('');
+
+    // Organizador (com selo Pro/Pro+) preenchido depois, numa consulta só
+    preencherOrganizadoresCards(listaTorneios).catch(() => {});
   }
 
   // Executa a busca assíncrona no Supabase com filtragem refinada
@@ -148,7 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      let query = supabase.from('torneios').select('id, nome, jogo, status, data, modalidade, localizacao, banner');
+      let query = supabase.from('torneios').select('id, nome, jogo, status, data, modalidade, localizacao, banner, criadorEmail');
 
       // 1. Pesquisa por nome ou texto geral
       if (termo) {

@@ -1,5 +1,5 @@
 // /torneio/js/custom.js
-import { supabase, enviarNotificacao, imagemParaStorage } from '/supabaseClient.js';
+import { supabase, enviarNotificacao, imagemParaStorage, planoDoUsuario, aplicarSeloPlano } from '/supabaseClient.js';
 import {
   carregarPartidasTorneio,
   renderizarChaveamentoVisual,
@@ -528,6 +528,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.warn('Erro ao consultar criador do torneio:', userCatchErr);
         infoOrganizador.innerHTML = `<i class="fa-solid fa-user-shield" style="color: #ff7300; margin-right: 6px;"></i>Organizador: <strong style="color: #ffffff; margin-left: 4px;">${torneio.criadorEmail}</strong>`;
       }
+
+      // Selo do plano do organizador (Pro/Pro+) ao lado do nome
+      planoDoUsuario({ email: torneio.criadorEmail })
+        .then(plano => aplicarSeloPlano(infoOrganizador.querySelector('strong'), plano))
+        .catch(() => {});
     } else {
       infoOrganizador.innerHTML = `<i class="fa-solid fa-shield-halved" style="color: #ff7300; margin-right: 6px;"></i>Organizador: <strong style="color: #ffffff; margin-left: 4px;">VersusHub Oficial</strong>`;
     }

@@ -26,6 +26,8 @@
 --  11. Impede escalação de equipe maior que o limite de jogadores do torneio.
 --  12. Nome de equipe com pelo menos 3 caracteres e sem repetir outra equipe.
 --  13. Cria colunas de torneio que faltavam (limite por equipe, vagas, formato).
+--  14. Planos de assinatura (valores simulados): o plano só muda pela função
+--      vh_assinar_plano, e o plano Grátis tem no máximo 2 torneios ativos.
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
@@ -1098,6 +1100,134 @@ ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS "maxIntegrantes" 
 ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS "maxParticipantes" INTEGER;
 ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS "tipoInscricao" TEXT;
 ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS formato TEXT;
+
+-- ------------------------------------------------------------------------------
+-- 14. PLANOS DE ASSINATURA (valores simulados)
+--     Colunas plano e plano_desde em public.usuarios (criadas no
+--     supabase_schema.sql; repetidas aqui para este script funcionar sozinho).
+--     - Pelo site (anon/authenticated) o plano nunca é alterado direto na tabela:
+--       o gatilho abaixo mantém o valor antigo (no cadastro, 'gratis' e NULL).
+--     - A troca de plano passa pela função vh_assinar_plano, que só altera a
+--       linha do usuário logado.
+--     - O plano Grátis tem no máximo 2 torneios com status diferente de
+--       "Encerrado". Vale só ao criar um torneio: os que já existem não mudam.
+-- ------------------------------------------------------------------------------
+ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS plano TEXT NOT NULL DEFAULT 'gratis' CHECK (plano IN ('gratis','pro','pro_plus'));
+ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS plano_desde TIMESTAMPTZ;
+
+CREATE OR REPLACE FUNCTION public.vh_proteger_plano()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF current_user IN ('anon', 'authenticated') THEN
+        IF TG_OP = 'INSERT' THEN
+            NEW.plano := 'gratis';
+            NEW.plano_desde := NULL;
+        ELSE
+            NEW.plano := OLD.plano;
+            NEW.plano_desde := OLD.plano_desde;
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS vh_proteger_plano ON public.usuarios;
+CREATE TRIGGER vh_proteger_plano
+    BEFORE INSERT OR UPDATE ON public.usuarios
+    FOR EACH ROW EXECUTE FUNCTION public.vh_proteger_plano();
+
+-- Troca o plano do usuário logado ('gratis', 'pro' ou 'pro_plus').
+-- Roda como dono da função, por isso o gatilho acima deixa a troca passar.
+CREATE OR REPLACE FUNCTION public.vh_assinar_plano(p_plano TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_plano  TEXT := lower(btrim(coalesce(p_plano, '')));
+    v_uid    UUID := auth.uid();
+    v_email  TEXT := public.vh_email_logado();
+    v_linhas INT;
+BEGIN
+    IF v_uid IS NULL AND v_email = '' THEN
+        RAISE EXCEPTION 'Faça login para escolher um plano.';
+    END IF;
+
+    IF v_plano NOT IN ('gratis', 'pro', 'pro_plus') THEN
+        RAISE EXCEPTION 'Plano inválido: escolha gratis, pro ou pro_plus.';
+    END IF;
+
+    UPDATE public.usuarios
+       SET plano_desde = CASE
+                             WHEN v_plano = 'gratis' THEN NULL
+                             WHEN plano = v_plano THEN coalesce(plano_desde, now())
+                             ELSE now()
+                         END,
+           plano = v_plano
+     WHERE id = v_uid OR lower(trim(email)) = v_email;
+
+    GET DIAGNOSTICS v_linhas = ROW_COUNT;
+    IF v_linhas = 0 THEN
+        RAISE EXCEPTION 'Perfil não encontrado. Entre de novo na sua conta e tente outra vez.';
+    END IF;
+
+    RETURN jsonb_build_object('ok', true, 'plano', v_plano);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.vh_assinar_plano(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.vh_assinar_plano(TEXT) TO authenticated;
+
+-- Limite do plano Grátis: até 2 torneios ativos (status diferente de "Encerrado").
+-- O criador é encontrado pelo e-mail; sem perfil, conta como Grátis.
+-- Sem SECURITY DEFINER de propósito: current_user precisa ser quem está criando
+-- (anon/authenticated); usuarios e torneios já têm leitura pública.
+CREATE OR REPLACE FUNCTION public.vh_limitar_torneios_gratis()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+    v_email  TEXT := lower(trim(coalesce(NEW."criadorEmail", '')));
+    v_plano  TEXT;
+    v_ativos INT;
+BEGIN
+    IF current_user NOT IN ('anon', 'authenticated') OR v_email = '' THEN
+        RETURN NEW;
+    END IF;
+    IF lower(btrim(coalesce(NEW.status, ''))) = 'encerrado' THEN
+        RETURN NEW; -- um torneio já encerrado não ocupa vaga
+    END IF;
+
+    SELECT u.plano INTO v_plano
+      FROM public.usuarios u
+     WHERE lower(trim(u.email)) = v_email
+     LIMIT 1;
+
+    IF coalesce(v_plano, 'gratis') <> 'gratis' THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT count(*) INTO v_ativos
+      FROM public.torneios t
+     WHERE lower(trim(t."criadorEmail")) = v_email
+       AND lower(btrim(coalesce(t.status, ''))) <> 'encerrado';
+
+    IF v_ativos >= 2 THEN
+        RAISE EXCEPTION 'No plano Grátis você pode ter até 2 torneios ativos. Encerre um torneio ou assine o Pro para criar mais.'
+            USING HINT = 'vh_limite_plano_gratis';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS vh_limitar_torneios_gratis ON public.torneios;
+CREATE TRIGGER vh_limitar_torneios_gratis
+    BEFORE INSERT ON public.torneios
+    FOR EACH ROW EXECUTE FUNCTION public.vh_limitar_torneios_gratis();
 
 -- Avisa a API do Supabase para enxergar as colunas novas na hora
 NOTIFY pgrst, 'reload schema';

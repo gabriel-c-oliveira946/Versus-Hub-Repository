@@ -1,0 +1,430 @@
+/* /planos/css/planos.css
+   Página de planos (valores simulados). Mesmas cores, cantos e cards do
+   restante do site (ver feedback.css e o modal-confirm de estilos.css). */
+
+body {
+  background: #0b0b0d;
+  color: #fff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.planos-main {
+  max-width: 1100px;
+  margin: 20px auto 50px;
+  padding: 0 20px;
+}
+
+/* CABEÇALHO */
+.planos-header h1 {
+  font-size: 32px;
+  color: #ff2c2c;
+  margin-bottom: 6px;
+}
+
+.planos-header p {
+  color: #d0d0d0;
+  max-width: 680px;
+}
+
+.planos-aviso-simulado {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.planos-aviso-simulado i {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+/* ESTADO (carregando / erro / não logado) */
+.planos-estado {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  color: #d0d0d0;
+  background: #141419;
+  border: 1px solid #2a2a38;
+}
+
+.planos-estado[hidden] {
+  display: none;
+}
+
+.planos-estado i {
+  color: #9ca3af;
+}
+
+.planos-estado.erro {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+.planos-estado.erro i {
+  color: #ef4444;
+}
+
+.planos-estado.deslogado i {
+  color: #ff2c2c;
+}
+
+.planos-estado-acao {
+  margin-left: auto;
+  background: #d41111;
+  border: 2px solid #d41111;
+  color: #fff;
+  padding: 7px 18px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: .2s;
+}
+
+.planos-estado-acao:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+/* GRADE DOS PLANOS */
+.planos-grid {
+  margin-top: 25px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.plano-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: #141419;
+  border-radius: 14px;
+  border: 2px solid #2a2a38;
+  padding: 24px 22px 22px;
+  transition: border-color .2s, transform .2s;
+}
+
+.plano-card-pro {
+  border-color: rgba(212, 17, 17, 0.55);
+}
+
+.plano-card-plus {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.plano-card.atual {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.plano-card.atual.plano-card-pro {
+  border-color: #d41111;
+}
+
+.plano-card.atual.plano-card-plus {
+  border-color: #f59e0b;
+}
+
+.plano-card.atual[data-plano="gratis"] {
+  border-color: #4b4b5e;
+}
+
+.plano-tag-atual {
+  position: absolute;
+  top: -12px;
+  left: 20px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: #2c2c3b;
+  border: 1px solid #3e3d52;
+}
+
+.plano-card-pro .plano-tag-atual {
+  background: #d41111;
+  border-color: #d41111;
+}
+
+.plano-card-plus .plano-tag-atual {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #1a1a24;
+}
+
+.plano-tag-atual[hidden] {
+  display: none;
+}
+
+.plano-nome {
+  display: flex;
+  align-items: center;
+  font-size: 22px;
+  color: #fff;
+  margin-bottom: 10px;
+}
+
+.plano-selo {
+  display: inline-flex;
+  font-size: 22px;
+}
+
+.plano-preco {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.plano-preco strong {
+  font-size: 30px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.plano-preco span {
+  font-size: 14px;
+  color: #9ca3af;
+}
+
+.plano-resumo {
+  font-size: 14px;
+  color: #b1b1cf;
+  margin-bottom: 16px;
+}
+
+.plano-desde {
+  font-size: 12.5px;
+  color: #9ca3af;
+  margin: -8px 0 14px;
+}
+
+.plano-beneficios {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 22px;
+  flex: 1;
+}
+
+.plano-beneficios li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  color: #e3e3e3;
+  margin-bottom: 10px;
+  line-height: 1.45;
+}
+
+.plano-beneficios i {
+  margin-top: 3px;
+  color: #4ade80;
+  flex-shrink: 0;
+}
+
+/* BOTÕES */
+.plano-btn {
+  width: 100%;
+  padding: 11px 20px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: .2s;
+  background: #d41111;
+  border: 2px solid #d41111;
+  color: #fff;
+}
+
+.plano-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.plano-card-plus .plano-btn {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #1a1a24;
+}
+
+.plano-btn.secundario {
+  background: transparent;
+  border-color: #3e3d52;
+  color: #e5e7eb;
+}
+
+.plano-btn.secundario:hover:not(:disabled) {
+  border-color: #6b7280;
+  color: #fff;
+}
+
+.plano-btn:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+.plano-btn.atual,
+.plano-btn.atual:disabled {
+  opacity: 1;
+  background: #1e1d29;
+  border-color: #2e2d3e;
+  color: #9ca3af;
+}
+
+.plano-btn:focus-visible,
+.planos-estado-acao:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* MODAL DE CHECKOUT SIMULADO (complementa o modal-confirm de estilos.css) */
+.planos-resumo-checkout {
+  text-align: left;
+  background: #1c1c24;
+  border: 1px solid #32323f;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: #d1d5db;
+}
+
+.planos-resumo-checkout div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.planos-resumo-checkout strong {
+  color: #fff;
+}
+
+.planos-resumo-checkout .total {
+  border-top: 1px solid #32323f;
+  margin-top: 6px;
+  padding-top: 10px;
+}
+
+.modal-confirm-icon-box.planos-icone-pro {
+  background: rgba(212, 17, 17, 0.14);
+  border: 2px solid rgba(212, 17, 17, 0.35);
+  box-shadow: 0 0 25px rgba(212, 17, 17, 0.25);
+  font-size: 34px;
+}
+
+.modal-confirm-icon-box.planos-icone-plus {
+  background: rgba(245, 158, 11, 0.14);
+  border: 2px solid rgba(245, 158, 11, 0.35);
+  box-shadow: 0 0 25px rgba(245, 158, 11, 0.25);
+  font-size: 34px;
+}
+
+.modal-confirm-icon-box .vh-selo-plano {
+  margin-left: 0 !important;
+}
+
+.btn-modal-confirm-danger.planos-btn-confirmar {
+  background: #d41111;
+  box-shadow: 0 4px 14px rgba(212, 17, 17, 0.35);
+}
+
+.btn-modal-confirm-danger.planos-btn-confirmar:hover {
+  background: #b30e0e;
+}
+
+.planos-erro-modal[hidden] {
+  display: none;
+}
+
+/* TOAST */
+.planos-toast {
+  position: fixed;
+  right: 30px;
+  bottom: 30px;
+  z-index: 100001;
+  max-width: 360px;
+  padding: 14px 22px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: #1e1b2e;
+  border-left: 4px solid #4ade80;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all .3s ease;
+  pointer-events: none;
+}
+
+.planos-toast.visivel {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.planos-toast.erro {
+  background: #251217;
+  color: #fca5a5;
+  border-left-color: #ef4444;
+}
+
+/* RESPONSIVO */
+@media (max-width: 900px) {
+  .planos-grid {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+}
+
+@media (max-width: 768px) {
+  .planos-main {
+    width: 95%;
+    margin: 15px auto 40px;
+    padding: 0 8px;
+  }
+
+  .planos-header h1 {
+    font-size: 24px;
+  }
+
+  .plano-card {
+    padding: 22px 16px 18px;
+  }
+
+  .planos-estado-acao {
+    margin-left: 0;
+  }
+
+  .planos-toast {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plano-card,
+  .plano-btn,
+  .planos-toast {
+    transition: none;
+  }
+}

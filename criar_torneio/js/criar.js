@@ -1,5 +1,5 @@
 // /criar_torneio/js/criar.js
-import { supabase, imagemParaStorage, inserirComColunasDisponiveis } from '/supabaseClient.js';
+import { supabase, imagemParaStorage, inserirComColunasDisponiveis, normalizarPlano, LIMITE_TORNEIOS_GRATIS } from '/supabaseClient.js';
 
 // Limpeza preventiva total de torneios estáticos
 
@@ -547,6 +547,45 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  // --- LIMITE DO PLANO GRÁTIS ---
+  // Até 2 torneios com status diferente de "Encerrado". O banco confere de novo
+  // (gatilho vh_limitar_torneios_gratis); se a consulta falhar aqui, quem decide é ele.
+  async function verificarLimitePlanoGratis(email) {
+    if (!email) return { bloqueado: false };
+    try {
+      const { data: perfilPlano, error: errPlano } = await supabase
+        .from('usuarios')
+        .select('plano')
+        .eq('email', email)
+        .maybeSingle();
+      if (errPlano) return { bloqueado: false };
+      if (normalizarPlano(perfilPlano?.plano) !== 'gratis') return { bloqueado: false };
+
+      const padraoEmail = email.replace(/[\\%_]/g, c => '\\' + c);
+      const { data: meusTorneios, error: errTorneios } = await supabase
+        .from('torneios')
+        .select('id, status')
+        .ilike('criadorEmail', padraoEmail);
+      if (errTorneios) return { bloqueado: false };
+
+      const ativos = (meusTorneios || []).filter(t => String(t.status || '').trim().toLowerCase() !== 'encerrado').length;
+      return { bloqueado: ativos >= LIMITE_TORNEIOS_GRATIS, ativos };
+    } catch (e) {
+      console.warn('Aviso ao verificar o limite do plano Grátis:', e);
+      return { bloqueado: false };
+    }
+  }
+
+  function mostrarAvisoLimitePlano(ativos) {
+    const qtd = Number.isFinite(ativos) ? ` (você já tem ${ativos})` : '';
+    feedbackMsg.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="margin-right: 6px; color: #f59e0b;"></i> No plano Grátis você pode ter até ${LIMITE_TORNEIOS_GRATIS} torneios ativos${qtd}. Encerre um torneio ou <a href="/planos/planos.html" style="color: #60a5fa; text-decoration: underline; font-weight: 700;">conheça os planos</a> para criar mais.`;
+    feedbackMsg.style.color = '#f59e0b';
+    if (btnNext) {
+      btnNext.removeAttribute('disabled');
+      btnNext.innerHTML = '<span>Criar Torneio</span> <i class="fa-solid fa-trophy" style="margin-left: 6px;"></i>';
+    }
+  }
+
   // --- SAVE & REDIRECT SUBMIT LOGIC ---
   async function submitTournamentForm() {
     feedbackMsg.textContent = 'Verificando dados do organizador...';
@@ -590,6 +629,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (userObj) {
       userObj.nome = nomeOrganizador;
       localStorage.setItem('vh_loggedUser', JSON.stringify(userObj));
+    }
+
+    feedbackMsg.textContent = 'Verificando seu plano...';
+    const limitePlano = await verificarLimitePlanoGratis(userEmail);
+    if (limitePlano.bloqueado) {
+      mostrarAvisoLimitePlano(limitePlano.ativos);
+      return;
     }
 
     feedbackMsg.textContent = 'Criando torneio...';
@@ -680,6 +726,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       //    só ela é descartada (antes uma sequência fixa de tentativas descartava
       //    também dados que o banco aceitaria, como o limite de jogadores por equipe).
       let { data, error } = await inserirComColunasDisponiveis('torneios', novoTorneio);
+
+      if (error && (error.hint === 'vh_limite_plano_gratis' || /plano gr[aá]tis/i.test(error.message || ''))) {
+        mostrarAvisoLimitePlano();
+        return;
+      }
 
       if (error) {
         console.error('Erro ao inserir torneio no Supabase:', error);

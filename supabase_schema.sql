@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS public.usuarios (
     banner TEXT DEFAULT '',
     stats JSONB DEFAULT '{"disputed": 0, "won": 0, "wins": 0, "losses": 0}'::jsonb,
     conquistas JSONB DEFAULT '[{"titulo": "Perfil Ativado", "desc": "Configure e atualize suas conquistas para o ranking no painel de perfil.", "data": "Desbloqueado"}]'::jsonb,
+    plano TEXT NOT NULL DEFAULT 'gratis' CHECK (plano IN ('gratis','pro','pro_plus')),
+    plano_desde TIMESTAMPTZ,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -151,6 +153,9 @@ ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS torneios_disputad
 ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS vitorias INTEGER DEFAULT 0;
 ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS derrotas INTEGER DEFAULT 0;
 ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS primeiro_lugar INTEGER DEFAULT 0;
+-- Plano de assinatura (valores simulados). Só muda pela função vh_assinar_plano (supabase_seguranca.sql).
+ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS plano TEXT NOT NULL DEFAULT 'gratis' CHECK (plano IN ('gratis','pro','pro_plus'));
+ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS plano_desde TIMESTAMPTZ;
 
 ALTER TABLE IF EXISTS public.equipes ADD COLUMN IF NOT EXISTS "leaderId" UUID;
 ALTER TABLE IF EXISTS public.membros_equipe ADD COLUMN IF NOT EXISTS user_id UUID;
@@ -190,7 +195,8 @@ SELECT
     banner,
     stats,
     conquistas,
-    created_at
+    created_at,
+    plano
 FROM public.usuarios;
 
 GRANT SELECT ON public.usuarios_publicos TO anon, authenticated;

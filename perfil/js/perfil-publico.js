@@ -1,5 +1,5 @@
 // /perfil/js/perfil-publico.js
-import { supabase } from '/supabaseClient.js';
+import { supabase, planoDoUsuario, aplicarSeloPlano } from '/supabaseClient.js';
 
 function safeNum(val) {
   if (val === null || val === undefined || val === '') return 0;
@@ -59,7 +59,12 @@ async function renderPublicProfile(userData) {
 
   // 1. Dados basicos (nome, bio, avatar, banner, regiao, plataformas)
   const profileName = document.getElementById('profileName');
-  if (profileName) profileName.textContent = nomeExibicao;
+  if (profileName) {
+    profileName.textContent = nomeExibicao;
+    planoDoUsuario({ email: userData.email, id: userData.id })
+      .then(plano => aplicarSeloPlano(profileName, plano))
+      .catch(() => {});
+  }
 
   const bioText = document.getElementById('bioText');
   if (bioText) bioText.textContent = userData.bio || 'Este jogador ainda não adicionou uma biografia.';
