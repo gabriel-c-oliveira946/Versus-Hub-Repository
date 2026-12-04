@@ -42,14 +42,14 @@ function escapar(str) {
     .replace(/'/g, '&#039;');
 }
 
-// Texto seguro para os filtros .or()/.ilike() do Supabase: tira o que quebra
-// o filtro (vírgula, parênteses, aspas e *) e escapa % e _ como no
-// supabaseClient.js, para o ilike comparar o texto digitado.
+// Texto seguro para os filtros .or()/.ilike() do Supabase: escapa % e _ como
+// no supabaseClient.js e troca o que quebra o filtro (vírgula, parênteses,
+// aspas e *) por _, que no ilike vale por um caractere qualquer.
 function padraoBusca(termo) {
   return String(termo || '')
-    .replace(/[,()"*]/g, ' ')
     .trim()
-    .replace(/[\\%_]/g, c => '\\' + c);
+    .replace(/[\\%_]/g, c => '\\' + c)
+    .replace(/[,()"*]/g, '_');
 }
 
 function urlImagem(valor, reserva) {

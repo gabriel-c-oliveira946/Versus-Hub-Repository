@@ -841,14 +841,14 @@ document.addEventListener('DOMContentLoaded', () => {
     estadoCarregarMais(temMais ? 'pronto' : 'oculto');
   }
 
-  // Texto da busca seguro para o .or() do Supabase: tira os caracteres que
-  // quebram o filtro (vírgula, parênteses, aspas e *) e escapa % e _ (mesmo
-  // escape do supabaseClient.js) para o ilike comparar o texto digitado.
+  // Texto da busca seguro para o .or() do Supabase: escapa % e _ (mesmo
+  // escape do supabaseClient.js) e troca o que quebra o filtro (vírgula,
+  // parênteses, aspas e *) por _, que no ilike vale por um caractere qualquer.
   function padraoBuscaGrid(termo) {
     return String(termo || '')
-      .replace(/[,()"*]/g, ' ')
       .trim()
-      .replace(/[\\%_]/g, c => '\\' + c);
+      .replace(/[\\%_]/g, c => '\\' + c)
+      .replace(/[,()"*]/g, '_');
   }
 
   // Monta a query com filtros para o Supabase (uma página por vez)
