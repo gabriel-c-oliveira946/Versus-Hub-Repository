@@ -30,6 +30,8 @@
 --      vh_assinar_plano, e o plano Grátis tem no máximo 2 torneios ativos.
 --  15. Extras dos planos: cor do nome (Pro e Pro+), banner animado (só Pro+)
 --      e nome com no máximo 20 caracteres (só nomes novos ou editados).
+--  16. Imagens só no Storage: recusa Base64 (data:) novo em avatar/banner de
+--      usuários, logo/leaderAvatar de equipes e banner de torneios.
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
@@ -1318,6 +1320,73 @@ DROP TRIGGER IF EXISTS vh_validar_nome_usuario ON public.usuarios;
 CREATE TRIGGER vh_validar_nome_usuario
     BEFORE INSERT OR UPDATE OF nome ON public.usuarios
     FOR EACH ROW EXECUTE FUNCTION public.vh_validar_nome_usuario();
+
+-- ------------------------------------------------------------------------------
+-- 16. IMAGENS SÓ NO STORAGE (NUNCA EM BASE64 NO BANCO)
+--     Recusa "data:..." em usuarios.avatar/banner, equipes.logo/"leaderAvatar"
+--     e torneios.banner. Só recusa quando o valor novo é "data:" E é diferente
+--     do valor antigo: imagens antigas ainda em Base64 não bloqueiam o
+--     salvamento dos outros campos. Num INSERT que vira upsert (ON CONFLICT),
+--     o "valor antigo" é o da linha que já existe (mesmo id, ou mesmo e-mail
+--     em usuarios).
+-- ------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.vh_recusar_imagem_base64()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_novo   jsonb := to_jsonb(NEW);
+    v_antigo jsonb := '{}'::jsonb;
+    v_coluna TEXT;
+    v_valor  TEXT;
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        v_antigo := to_jsonb(OLD);
+    ELSE
+        -- INSERT: só precisa da linha existente se alguma coluna vier em Base64
+        IF EXISTS (
+            SELECT 1 FROM unnest(TG_ARGV) AS c(nome)
+            WHERE lower(btrim(coalesce(v_novo ->> c.nome, ''))) LIKE 'data:%'
+        ) THEN
+            EXECUTE format('SELECT to_jsonb(t) FROM %I.%I t WHERE t.id::text = $1 LIMIT 1',
+                           TG_TABLE_SCHEMA, TG_TABLE_NAME)
+               INTO v_antigo USING (v_novo ->> 'id');
+            IF v_antigo IS NULL AND TG_TABLE_NAME = 'usuarios' THEN
+                EXECUTE format('SELECT to_jsonb(t) FROM %I.%I t WHERE lower(btrim(t.email)) = lower(btrim($1)) LIMIT 1',
+                               TG_TABLE_SCHEMA, TG_TABLE_NAME)
+                   INTO v_antigo USING (v_novo ->> 'email');
+            END IF;
+            v_antigo := coalesce(v_antigo, '{}'::jsonb);
+        END IF;
+    END IF;
+
+    FOREACH v_coluna IN ARRAY TG_ARGV LOOP
+        v_valor := v_novo ->> v_coluna;
+        IF lower(btrim(coalesce(v_valor, ''))) LIKE 'data:%'
+           AND v_valor IS DISTINCT FROM (v_antigo ->> v_coluna) THEN
+            RAISE EXCEPTION 'Imagens precisam ser enviadas ao Storage, não em Base64 (coluna %).', v_coluna
+                USING HINT = 'vh_imagem_base64', ERRCODE = 'check_violation';
+        END IF;
+    END LOOP;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS vh_recusar_imagem_base64 ON public.usuarios;
+CREATE TRIGGER vh_recusar_imagem_base64
+    BEFORE INSERT OR UPDATE ON public.usuarios
+    FOR EACH ROW EXECUTE FUNCTION public.vh_recusar_imagem_base64('avatar', 'banner');
+
+DROP TRIGGER IF EXISTS vh_recusar_imagem_base64 ON public.equipes;
+CREATE TRIGGER vh_recusar_imagem_base64
+    BEFORE INSERT OR UPDATE ON public.equipes
+    FOR EACH ROW EXECUTE FUNCTION public.vh_recusar_imagem_base64('logo', 'leaderAvatar');
+
+DROP TRIGGER IF EXISTS vh_recusar_imagem_base64 ON public.torneios;
+CREATE TRIGGER vh_recusar_imagem_base64
+    BEFORE INSERT OR UPDATE ON public.torneios
+    FOR EACH ROW EXECUTE FUNCTION public.vh_recusar_imagem_base64('banner');
 
 -- Avisa a API do Supabase para enxergar as colunas novas na hora
 NOTIFY pgrst, 'reload schema';
