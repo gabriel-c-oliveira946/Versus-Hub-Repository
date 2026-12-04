@@ -448,8 +448,15 @@ body {
   margin-bottom: 14px;
 }
 
+/* A tabela rola dentro deste contêiner; a página nunca fica mais larga que
+   a tela. position: relative prende aqui dentro os textos .planos-sr (que são
+   position: absolute); sem isso eles escapavam do contêiner e alargavam a
+   página inteira no celular. */
 .planos-tabela-wrap {
+  position: relative;
+  max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   background: #141419;
   border: 2px solid #2a2a38;
@@ -556,5 +563,38 @@ body {
   .planos-tabela tbody th {
     min-width: 150px;
     max-width: 180px;
+  }
+}
+
+/* Nada passa da largura da tela no celular */
+@media (max-width: 900px) {
+  .planos-main,
+  .planos-header,
+  .planos-grid,
+  .planos-comparativo,
+  .plano-card {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  /* Cards empilhados em uma coluna */
+  .planos-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .planos-aviso-simulado {
+    display: flex;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 768px) {
+  .planos-main {
+    width: auto;
+    margin-left: 12px;
+    margin-right: 12px;
+    padding: 0;
   }
 }

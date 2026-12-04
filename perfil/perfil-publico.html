@@ -43,15 +43,15 @@
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
     }
 
-    /* Imagem de backdrop: proporção 3:1, no máximo 400px de altura
-       (mínimo de 180px no celular). A prévia da aba Aparência usa a mesma
-       proporção, para o enquadramento salvo bater com o que aparece aqui. */
+    /* Imagem de backdrop: largura total do hero e altura entre 200px e 470px
+       (36% da largura da tela). No celular: proporção 3:1, mínimo de 180px.
+       A prévia da aba Aparência usa a mesma regra (convertida em proporção
+       pelo perfil.js), para o enquadramento salvo bater com o que aparece aqui. */
     .profile-banner-bg {
       grid-area: 1 / 1;
       align-self: start;
       width: 100%;
-      aspect-ratio: 3 / 1;
-      max-height: 400px;
+      height: clamp(200px, 36vw, 470px);
       overflow: hidden;
       position: relative;
     }
@@ -318,6 +318,7 @@
       position: relative;
       width: 70px;
       height: 70px;
+      flex-shrink: 0; /* o SVG tem tamanho fixo: encolher o fazia sair do card */
       display: flex;
       align-items: center;
       justify-content: center;
@@ -347,6 +348,7 @@
 
     .win-rate-percentage {
       position: absolute;
+      white-space: nowrap;
       font-size: 15px;
       font-weight: 800;
       color: #ffffff;
@@ -803,8 +805,18 @@
       }
     }
 
+    /* Telas estreitas (até 400px): o anel da taxa de vitória não cabe ao
+       lado do texto no card de meia largura, então desce para a linha de baixo */
+    @media (max-width: 400px) {
+      .win-rate-indicator {
+        flex-wrap: wrap;
+      }
+    }
+
     @media (max-width: 768px) {
       .profile-banner-bg {
+        height: auto;
+        aspect-ratio: 3 / 1;
         min-height: 180px;
       }
 

@@ -594,6 +594,34 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // A prévia imita a proporção do banner do perfil público na largura de tela
+  // atual (lá: largura total do hero e altura clamp(200px, 36vw, 470px)).
+  // Mesma proporção = mesmo corte vertical = o ajuste salvo aparece igual lá.
+  function atualizarProporcaoPreviaBanner() {
+    const box = document.getElementById('bannerPreviewBox');
+    if (!box) return;
+    const larguraTela = document.documentElement.clientWidth || window.innerWidth;
+    if (window.innerWidth <= 768) {
+      box.style.removeProperty('--vh-banner-proporcao'); // celular: 3:1 pelo CSS
+      return;
+    }
+    // Hero do perfil público: main com até 1200px e 20px de respiro em cada
+    // lado, menos a borda de 2px do hero
+    const larguraHero = Math.min(larguraTela, 1200) - 40 - 4;
+    const alturaHero = Math.min(470, Math.max(200, window.innerWidth * 0.36));
+    box.style.setProperty('--vh-banner-proporcao', (larguraHero / alturaHero).toFixed(4));
+  }
+  atualizarProporcaoPreviaBanner();
+  let _proporcaoAgendada = false;
+  window.addEventListener('resize', () => {
+    if (_proporcaoAgendada) return;
+    _proporcaoAgendada = true;
+    requestAnimationFrame(() => {
+      _proporcaoAgendada = false;
+      atualizarProporcaoPreviaBanner();
+    });
+  });
+
   (function ligarAjusteBanner() {
     const e = elsAjusteBanner();
     if (!e.btn || !e.box || !e.slider) return;
@@ -1035,6 +1063,24 @@ document.addEventListener("DOMContentLoaded", () => {
   const tabButtons = document.querySelectorAll(".tab-btn-perfil");
   const tabContainers = document.querySelectorAll(".tab-container-perfil");
 
+  // No celular a barra de abas rola na horizontal: traz a aba ativa para a
+  // área visível (só rola a barra, nunca a página)
+  function mostrarAbaAtivaNaBarra(aba, suave = false) {
+    const barra = document.getElementById("tabsPerfilNav");
+    const alvo = aba || (barra && barra.querySelector(".tab-btn-perfil.active"));
+    if (window.innerWidth > 768) return; // desktop continua como antes
+    if (!barra || !alvo || barra.scrollWidth <= barra.clientWidth) return;
+    const rBarra = barra.getBoundingClientRect();
+    const rAba = alvo.getBoundingClientRect();
+    // Centraliza a aba na barra (posição atual da aba + rolagem atual)
+    const destino = barra.scrollLeft + (rAba.left - rBarra.left) - (barra.clientWidth - rAba.width) / 2;
+    const menosMovimento = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    barra.scrollTo({ left: Math.max(0, destino), behavior: suave && !menosMovimento ? "smooth" : "auto" });
+  }
+  // Ao abrir (e depois que as abas exclusivas do dono aparecem ou somem)
+  requestAnimationFrame(() => mostrarAbaAtivaNaBarra());
+  window.addEventListener("load", () => mostrarAbaAtivaNaBarra());
+
   tabButtons.forEach(btn => {
     btn.addEventListener("click", () => {
       const targetId = btn.getAttribute("data-target");
@@ -1042,6 +1088,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       tabButtons.forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
+      mostrarAbaAtivaNaBarra(btn, true);
 
       tabContainers.forEach(container => {
         if (container.id === targetId) {

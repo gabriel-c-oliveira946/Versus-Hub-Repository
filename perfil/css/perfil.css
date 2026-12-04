@@ -2250,15 +2250,19 @@ label {
 }
 
 /* ==========================================================================
-   BANNER DO PERFIL: proporção 3:1 e ajuste de enquadramento (todos os planos)
-   Mesma proporção do banner do perfil público, para o enquadramento ajustado
-   aqui bater com o que aparece lá.
+   BANNER DO PERFIL: ajuste de enquadramento (todos os planos)
+   A prévia tem a mesma proporção do banner do perfil público, para o
+   enquadramento ajustado aqui bater com o que aparece lá:
+   - desktop: o hero tem altura clamp(200px, 36vw, 470px) na largura total;
+     o perfil.js converte essa regra em proporção (--vh-banner-proporcao)
+     para a largura da tela atual. 2.46 é o valor em telas a partir de 1306px.
+   - celular (até 768px): 3:1 com mínimo de 180px, como no perfil público.
    ========================================================================== */
 .banner-preview-box {
   position: relative;
   height: auto;
-  max-height: 400px;
-  aspect-ratio: 3 / 1;
+  max-height: none;
+  aspect-ratio: var(--vh-banner-proporcao, 2.46) / 1;
 }
 
 .banner-preview-box img,
@@ -2416,6 +2420,7 @@ label {
 
 @media (max-width: 768px) {
   .banner-preview-box {
+    aspect-ratio: 3 / 1;
     min-height: 180px;
   }
 
@@ -2436,4 +2441,39 @@ label {
 
 #btnAjustarBanner[hidden] {
   display: none;
+}
+
+/* ==========================================================================
+   ABAS DO EDITAR PERFIL NO CELULAR
+   A aba "Informações" tem o id tabBtnInfo, o mesmo da aba da página de
+   torneio. As regras de celular escritas para o torneio (button#tabBtnInfo,
+   com flex: 1 1 0%, min-width: 0 e white-space: normal) espremiam a aba e
+   quebravam o texto letra por letra. Aqui as abas voltam a ter a largura do
+   próprio texto e a barra rola na horizontal. O desktop não muda.
+   ========================================================================== */
+@media (max-width: 768px) {
+  .tabs-perfil {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 12px;
+  }
+
+  .tabs-perfil .tab-btn-perfil,
+  .tabs-perfil button#tabBtnInfo.tab-btn-perfil {
+    flex: 0 0 auto !important;
+    min-width: auto !important;
+    max-width: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+    padding: 8px 12px !important;
+    font-size: 13px !important;
+    gap: 6px !important;
+  }
 }
