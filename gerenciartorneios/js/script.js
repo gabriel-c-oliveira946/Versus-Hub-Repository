@@ -3,6 +3,7 @@
 
 import { supabase, enviarNotificacao, imagemParaStorage } from '/supabaseClient.js';
 import { prepararCampoAnunciosEdicao, valorCampoAnunciosEdicao, salvarAnunciosTorneio } from '/anuncios.js';
+import { ligarListaJogos } from '/jogos.js';
 import {
   gerarChaveamentoTorneio,
   carregarPartidasTorneio,
@@ -842,6 +843,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     document.body.appendChild(overlay);
     prepararCampoAnunciosEdicao(overlay.querySelector('#formEditarTorneio'), torneio, '.modal-actions');
+    ligarListaJogos(overlay.querySelector('#editJogo'));
 
     const fechar = () => overlay.remove();
     overlay.querySelector('#btnFecharModal').addEventListener('click', fechar);

@@ -148,29 +148,11 @@
           <span class="anunciar-ajuda" id="campanhaLinkAjuda">Precisa começar com https://. Abre em nova aba.</span>
         </div>
 
-        <fieldset class="anunciar-campo anunciar-jogos">
+        <fieldset class="anunciar-campo anunciar-jogos" aria-describedby="campanhaJogosAjuda">
           <legend>Jogos</legend>
-          <span class="anunciar-ajuda" id="campanhaJogosAjuda">Marque os jogos dos torneios onde o banner pode aparecer. Sem nenhum marcado, aparece em todos.</span>
-          <div class="anunciar-jogos-lista">
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="CS:GO"><span>CS:GO</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Counter-Strike 2"><span>Counter-Strike 2</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Valorant"><span>Valorant</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Free Fire"><span>Free Fire</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="League of Legends"><span>League of Legends</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Wild Rift"><span>Wild Rift</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="FIFA 25"><span>FIFA 25</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="EA SPORTS FC 25"><span>EA SPORTS FC 25</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Fortnite"><span>Fortnite</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="PUBG"><span>PUBG</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Apex Legends"><span>Apex Legends</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Rocket League"><span>Rocket League</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Rainbow Six Siege"><span>Rainbow Six Siege</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Dota 2"><span>Dota 2</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Clash Royale"><span>Clash Royale</span></label>
-            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Brawl Stars"><span>Brawl Stars</span></label>
-          </div>
-          <label for="campanhaOutrosJogos" class="anunciar-sublabel">Outros jogos (separados por vírgula)</label>
-          <input type="text" id="campanhaOutrosJogos" maxlength="200" autocomplete="off" placeholder="Ex.: Xadrez, Tekken 8">
+          <span class="anunciar-ajuda" id="campanhaJogosAjuda">Marque os jogos dos torneios onde o banner pode aparecer. É a mesma lista de jogos da criação de torneio. Sem nenhum marcado, aparece em todos.</span>
+          <!-- Opções preenchidas pelo /jogos.js -->
+          <div class="anunciar-jogos-lista" id="campanhaJogosLista"></div>
         </fieldset>
 
         <fieldset class="anunciar-campo anunciar-periodo">

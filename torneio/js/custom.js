@@ -12,6 +12,7 @@ import {
 } from '/torneio/js/brackets.js';
 import { prepararCampoAnunciosEdicao, valorCampoAnunciosEdicao, salvarAnunciosTorneio, exibirAnuncioTorneio } from '/anuncios.js';
 import { renderizarDivisaoTaxa, textoTaxaTorneio, confirmarPagamentoInscricao } from '/torneio/js/taxa-inscricao.js';
+import { ligarListaJogos } from '/jogos.js';
 
 // Limpeza preventiva total de torneios e equipes estáticos
 
@@ -1620,6 +1621,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       setInputValue('customEditId', torneio.id);
       setInputValue('customEditNome', torneio.nome || '');
       setInputValue('customEditJogo', torneio.jogo || '');
+      ligarListaJogos(document.getElementById('customEditJogo'));
       setInputValue('customEditData', torneio.data || '');
       setInputValue('customEditStatus', torneio.status || 'Inscrições abertas');
       setInputValue('customEditModalidade', torneio.modalidade || 'online');

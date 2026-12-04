@@ -9,6 +9,7 @@
 import { supabase, getActiveSession, enviarDataUrlParaStorage, BUCKET_IMAGENS } from '/supabaseClient.js';
 import { abrirCheckoutSimulado } from '/checkout-simulado.js';
 import { formatarReais } from '/taxas.js';
+import { JOGOS, chaveJogo, nomeDoJogo } from '/jogos.js';
 
 const PRECO_MES_CENTAVOS = 15000;   // R$ 150 por mês, por campanha
 const MAX_MESES = 12;
@@ -29,7 +30,7 @@ const el = {
   previaImg: document.getElementById('campanhaPreviaImg'),
   previaInfo: document.getElementById('campanhaPreviaInfo'),
   link: document.getElementById('campanhaLink'),
-  outrosJogos: document.getElementById('campanhaOutrosJogos'),
+  jogosLista: document.getElementById('campanhaJogosLista'),
   inicio: document.getElementById('campanhaInicio'),
   fim: document.getElementById('campanhaFim'),
   resumo: document.getElementById('campanhaResumo'),
@@ -281,18 +282,19 @@ function linkValido(valor) {
   return v;
 }
 
+/** Opções de jogos: a mesma lista da criação de torneio (/jogos.js). */
+function montarOpcoesJogos() {
+  el.jogosLista.innerHTML = JOGOS.map(jogo => `
+    <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="${escapar(jogo)}"><span>${escapar(jogo)}</span></label>`).join('');
+}
+
+/** Jogos marcados, no formato gravado (minúsculas); só os da lista. */
 function lerJogos() {
-  const marcados = Array.from(el.form.querySelectorAll('input[name="jogo"]:checked')).map(c => c.value);
-  const outros = String(el.outrosJogos.value || '').split(',');
-  const vistos = new Set();
-  const jogos = [];
-  for (const j of [...marcados, ...outros]) {
-    const nome = j.trim().toLowerCase().slice(0, 40);
-    if (!nome || vistos.has(nome)) continue;
-    vistos.add(nome);
-    jogos.push(nome);
-  }
-  return jogos;
+  const validos = new Set(JOGOS.map(chaveJogo));
+  const marcados = Array.from(el.form.querySelectorAll('input[name="jogo"]:checked'))
+    .map(c => chaveJogo(c.value))
+    .filter(j => validos.has(j));
+  return [...new Set(marcados)];
 }
 
 function lerFormulario() {
@@ -302,7 +304,6 @@ function lerFormulario() {
   const link = linkValido(el.link.value);
   if (!link) return { erro: 'O link precisa começar com https:// e ser um endereço válido.', campo: el.link };
   const jogos = lerJogos();
-  if (jogos.length > 20) return { erro: 'Escolha no máximo 20 jogos.', campo: el.outrosJogos };
   const periodo = lerPeriodo();
   if (periodo.erro) return { erro: periodo.erro, campo: el.inicio };
   return { titulo, link, jogos, ...periodo };
@@ -420,7 +421,7 @@ function hostDoLink(link) {
 
 function htmlCampanha(c) {
   const sit = situacaoDaCampanha(c);
-  const jogos = Array.isArray(c.jogos) && c.jogos.length ? c.jogos.join(', ') : 'Todos os jogos';
+  const jogos = Array.isArray(c.jogos) && c.jogos.length ? c.jogos.map(nomeDoJogo).join(', ') : 'Todos os jogos';
   const banner = /^https:\/\//i.test(c.banner_url || '') ? c.banner_url : '';
   const podePausar = sit.chave === 'ativa' || sit.chave === 'agendada';
   const podeRetomar = sit.chave === 'pausada';
@@ -614,6 +615,7 @@ async function iniciar() {
   el.estado.hidden = true;
   el.conteudo.hidden = false;
 
+  montarOpcoesJogos();
   definirPeriodoPadrao();
   el.titulo.addEventListener('input', () => { el.tituloContador.textContent = `${el.titulo.value.length}/60`; });
   el.banner.addEventListener('change', aoEscolherBanner);

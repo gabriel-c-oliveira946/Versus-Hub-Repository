@@ -1,6 +1,7 @@
 // /criar_torneio/js/criar.js
 import { supabase, imagemParaStorage, inserirComColunasDisponiveis, normalizarPlano, LIMITE_TORNEIOS_GRATIS } from '/supabaseClient.js';
 import { centavosDaTaxa, divisaoDaInscricao, formatarReais } from '/taxas.js';
+import { ligarListaJogos } from '/jogos.js';
 
 // Limpeza preventiva total de torneios estáticos
 
@@ -90,6 +91,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   
   const nomeTorneio = document.getElementById('nomeTorneio');
   const jogoNome = document.getElementById('jogoNome');
+  ligarListaJogos(jogoNome);
   
   // Hidden inputs for tiles
   const categoriaInput = document.getElementById('categoria');
