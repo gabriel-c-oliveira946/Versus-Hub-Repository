@@ -1657,6 +1657,467 @@ gap: 100px;
   box-sizing: border-box;
 }
 
+/* Interruptor (switch) usado em "Aceito anúncios" (perfil e torneios) */
+.vh-switch-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.vh-switch-textos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vh-switch-ajuda {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #9ca3af;
+}
+
+.vh-switch {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: #3f3f46;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.vh-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: transform 0.2s ease;
+}
+
+.vh-switch:checked {
+  background: #d41111;
+  border-color: #ff3e3e;
+}
+
+.vh-switch:checked::after {
+  transform: translateX(20px);
+}
+
+.vh-switch:focus-visible {
+  outline: 2px solid #ff3e3e;
+  outline-offset: 3px;
+}
+
+.vh-switch:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-switch,
+  .vh-switch::after {
+    transition: none;
+  }
+}
+
+/* "Aceito anúncios": título do interruptor e bloco nos modais de edição */
+.vh-anuncios-titulo {
+  font-size: 14px;
+  font-weight: 600;
+  color: #e5e7eb;
+  cursor: pointer;
+}
+
+.vh-anuncios-torneio {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #1b1b22;
+  border: 1.5px solid #272735;
+}
+
+.form-block .vh-anuncios-torneio label.vh-anuncios-titulo {
+  margin-bottom: 0;
+}
+
+.vh-anuncios-edicao {
+  margin: 14px 0 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+}
+
+.vh-anuncios-edicao label.vh-anuncios-titulo {
+  display: inline;
+  margin: 0;
+}
+
+/* Banner "Patrocinado" na página do torneio (anuncios.js) */
+.vh-anuncio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 4px auto 22px;
+  max-width: 728px;
+}
+
+.vh-anuncio[hidden] {
+  display: none;
+}
+
+.vh-anuncio-etiqueta {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #9ca3af;
+}
+
+.vh-anuncio-link,
+.vh-anuncio-carregando {
+  display: block;
+  width: 100%;
+  aspect-ratio: 970 / 250;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #2a2a38;
+  background: #141419;
+}
+
+.vh-anuncio-link:focus-visible {
+  outline: 2px solid #ff3e3e;
+  outline-offset: 3px;
+}
+
+.vh-anuncio-banner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vh-anuncio-carregando {
+  background: linear-gradient(90deg, #141419 0%, #1f1f29 50%, #141419 100%);
+  background-size: 200% 100%;
+  animation: vhAnuncioBrilho 1.4s ease-in-out infinite;
+}
+
+@keyframes vhAnuncioBrilho {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+/* Taxa da inscrição paga (só exibição) */
+.vh-taxa-repasse {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #9ca3af;
+}
+
+.vh-taxa-repasse.com-valor {
+  color: #d1d5db;
+}
+
+.vh-taxa-repasse strong {
+  color: #4ade80;
+}
+
+.vh-taxa-divisao {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vh-taxa-divisao[hidden] {
+  display: none;
+}
+
+.vh-taxa-divisao .vh-taxa-linha {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #e5e7eb;
+}
+
+.vh-taxa-divisao .vh-taxa-linha strong {
+  color: #fff;
+}
+
+.vh-taxa-divisao .vh-taxa-tarifa {
+  font-size: 12.5px;
+  color: #9ca3af;
+}
+
+.vh-taxa-divisao .vh-taxa-simulado {
+  margin: 0;
+  font-size: 12px;
+  color: #fcd34d;
+}
+
+/* Checkout simulado (checkout-simulado.js) */
+html.vh-checkout-aberto {
+  overflow: hidden;
+}
+
+.vh-checkout-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(4px);
+}
+
+.vh-checkout {
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 22px 22px 20px;
+  border-radius: 16px;
+  background: #141419;
+  border: 1px solid #2a2a38;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+
+.vh-checkout-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.vh-checkout-titulo {
+  margin: 0;
+  font-size: 19px;
+}
+
+.vh-checkout-fechar {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #2a2a38;
+  background: #1b1b22;
+  color: #d1d5db;
+  cursor: pointer;
+}
+
+.vh-checkout-fechar:hover:not(:disabled) {
+  color: #fff;
+  border-color: #3a3a4a;
+}
+
+.vh-checkout-descricao {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #d1d5db;
+  overflow-wrap: anywhere;
+}
+
+.vh-checkout-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.vh-checkout-aviso i {
+  margin-top: 2px;
+}
+
+.vh-checkout-meios {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.vh-checkout-meios legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e5e7eb;
+}
+
+.vh-checkout-meio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #272735;
+  background: #1b1b22;
+  cursor: pointer;
+}
+
+.vh-checkout-meio:has(input:checked) {
+  border-color: #d41111;
+  background: rgba(212, 17, 17, 0.1);
+}
+
+.vh-checkout-meio input {
+  accent-color: #d41111;
+  margin: 0;
+}
+
+.vh-checkout-meio-nome {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vh-checkout-meio-tarifa {
+  margin-left: auto;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.vh-checkout-resumo {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #1b1b22;
+  border: 1px solid #272735;
+}
+
+.vh-checkout-linha {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.vh-checkout-linha dt,
+.vh-checkout-linha dd {
+  margin: 0;
+}
+
+.vh-checkout-linha dd {
+  white-space: nowrap;
+}
+
+.vh-checkout-linha.discreta {
+  font-size: 12.5px;
+  color: #9ca3af;
+}
+
+.vh-checkout-linha.total {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid #2a2a38;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.vh-checkout-erro {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #fca5a5;
+}
+
+.vh-checkout-erro[hidden] {
+  display: none;
+}
+
+.vh-checkout-acoes {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vh-checkout-cancelar,
+.vh-checkout-confirmar {
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.vh-checkout-cancelar {
+  background: transparent;
+  border: 1px solid #3a3a4a;
+  color: #e5e7eb;
+}
+
+.vh-checkout-confirmar {
+  background: #d41111;
+  border: 2px solid #d41111;
+  color: #fff;
+}
+
+.vh-checkout-confirmar:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.vh-checkout-cancelar:disabled,
+.vh-checkout-confirmar:disabled,
+.vh-checkout-fechar:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.vh-checkout-fechar:focus-visible,
+.vh-checkout-cancelar:focus-visible,
+.vh-checkout-confirmar:focus-visible,
+.vh-checkout-meio input:focus-visible {
+  outline: 2px solid #ff3e3e;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .vh-checkout {
+    padding: 18px 16px 16px;
+  }
+
+  .vh-checkout-acoes > button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-anuncio-carregando {
+    animation: none;
+  }
+}
+
 /* Header entre 769 e 1200px: sem login, os blocos (logo, 3 botões, Entrar e
    Cadastrar-se) passavam da largura da tela até uns 925px. Aqui eles ficam
    mais compactos, com folga para mais um ícone no header. O prefixo "header"

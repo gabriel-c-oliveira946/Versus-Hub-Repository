@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS public.usuarios (
     cor_nome TEXT,
     banner_animado TEXT,
     banner_posicao SMALLINT DEFAULT 50 CONSTRAINT usuarios_banner_posicao_check CHECK (banner_posicao BETWEEN 0 AND 100),
+    aceita_anuncios BOOLEAN DEFAULT false,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -56,6 +57,7 @@ CREATE TABLE IF NOT EXISTS public.torneios (
     "maxIntegrantes" INTEGER DEFAULT 5,
     "maxParticipantes" INTEGER DEFAULT 16,
     limite TEXT DEFAULT '16 vagas',
+    aceita_anuncios BOOLEAN DEFAULT false,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -137,6 +139,31 @@ CREATE TABLE IF NOT EXISTS public.partidas (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- 8. CAMPANHAS DE ANÚNCIO (simulado: o pagamento ainda não é real)
+--    jogos: lista de jogos em minúsculas; vazia = aparece em todos os jogos.
+--    Regras de acesso e a função de sorteio ficam em supabase_seguranca.sql.
+CREATE TABLE IF NOT EXISTS public.campanhas_anuncio (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    anunciante_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+    titulo TEXT NOT NULL
+        CONSTRAINT campanhas_anuncio_titulo_check CHECK (char_length(btrim(titulo)) BETWEEN 3 AND 60),
+    banner_url TEXT NOT NULL
+        CONSTRAINT campanhas_anuncio_banner_check CHECK (banner_url ~ '^https://[^[:space:]]+$' AND char_length(banner_url) <= 500),
+    link TEXT NOT NULL
+        CONSTRAINT campanhas_anuncio_link_check CHECK (link ~ '^https://[^[:space:]/]+[^[:space:]]*$' AND char_length(link) <= 500),
+    jogos JSONB NOT NULL DEFAULT '[]'::jsonb
+        CONSTRAINT campanhas_anuncio_jogos_check CHECK (jsonb_typeof(jogos) = 'array' AND jsonb_array_length(jogos) <= 20),
+    inicio TIMESTAMPTZ NOT NULL DEFAULT now(),
+    fim TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ativa'
+        CONSTRAINT campanhas_anuncio_status_check CHECK (status IN ('ativa', 'pausada')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT campanhas_anuncio_periodo_check CHECK (fim > inicio)
+);
+
+CREATE INDEX IF NOT EXISTS idx_campanhas_anuncio_vigentes ON public.campanhas_anuncio (status, fim, inicio);
+CREATE INDEX IF NOT EXISTS idx_campanhas_anuncio_anunciante ON public.campanhas_anuncio (anunciante_id, created_at DESC);
+
 -- Índices para otimização de consultas frequentes
 CREATE INDEX IF NOT EXISTS idx_usuarios_email ON public.usuarios(email);
 CREATE INDEX IF NOT EXISTS idx_curtidas_torneio ON public.curtidas(torneio_id);
@@ -166,6 +193,10 @@ ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS cor_nome TEXT;
 ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS banner_animado TEXT;
 ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS banner_posicao SMALLINT DEFAULT 50
     CONSTRAINT usuarios_banner_posicao_check CHECK (banner_posicao BETWEEN 0 AND 100);
+
+-- "Aceito anúncios": padrão do perfil e escolha de cada torneio
+ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS aceita_anuncios BOOLEAN DEFAULT false;
+ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS aceita_anuncios BOOLEAN DEFAULT false;
 
 ALTER TABLE IF EXISTS public.equipes ADD COLUMN IF NOT EXISTS "leaderId" UUID;
 ALTER TABLE IF EXISTS public.membros_equipe ADD COLUMN IF NOT EXISTS user_id UUID;

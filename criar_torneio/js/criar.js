@@ -1,6 +1,8 @@
 // /criar_torneio/js/criar.js
 import { prepararCampoTrailer, conferirCampoTrailer, valorCampoTrailer } from '/trailer.js';
 import { supabase, imagemParaStorage, inserirComColunasDisponiveis, normalizarPlano, LIMITE_TORNEIOS_GRATIS } from '/supabaseClient.js';
+import { centavosDaTaxa, divisaoDaInscricao, formatarReais } from '/taxas.js';
+import { ligarListaJogos } from '/jogos.js';
 
 // Limpeza preventiva total de torneios estáticos
 
@@ -90,6 +92,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   
   const nomeTorneio = document.getElementById('nomeTorneio');
   const jogoNome = document.getElementById('jogoNome');
+  ligarListaJogos(jogoNome);
   
   // Hidden inputs for tiles
   const categoriaInput = document.getElementById('categoria');
@@ -203,6 +206,26 @@ document.addEventListener('DOMContentLoaded', async () => {
       localizacao.value = '';
     }
   });
+  // "Você recebe R$ Y por inscrição" (8% ficam com a plataforma; a tarifa do
+  // meio de pagamento é paga por quem se inscreve). Só exibição.
+  const taxaRepasse = document.getElementById('taxaRepasse');
+  const textoRepassePadrao = taxaRepasse ? taxaRepasse.textContent.trim() : '';
+  function atualizarRepasse() {
+    if (!taxaRepasse) return;
+    const centavos = centavosDaTaxa(taxaValor ? taxaValor.value : '');
+    if (centavos === null) {
+      taxaRepasse.textContent = textoRepassePadrao;
+      taxaRepasse.classList.remove('com-valor');
+      return;
+    }
+    const d = divisaoDaInscricao(centavos);
+    taxaRepasse.innerHTML = `Você recebe <strong>${formatarReais(d.organizador)}</strong> por inscrição ` +
+      `(inscrição ${formatarReais(d.inscricao)} menos 8% da plataforma, ${formatarReais(d.plataforma)}). ` +
+      'A tarifa do meio de pagamento (Pix 0,99% ou cartão 4,98%) é paga por quem se inscreve.';
+    taxaRepasse.classList.add('com-valor');
+  }
+  if (taxaValor) taxaValor.addEventListener('input', atualizarRepasse);
+
   setupTileSelector('taxaTipoSelector', taxaTipoInput, (value) => {
     if (value === 'pago') {
       taxaValorBlock.style.display = 'block';
@@ -212,7 +235,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       taxaValor.removeAttribute('required');
       taxaValor.value = '';
     }
+    atualizarRepasse();
   });
+
+  // "Aceito anúncios": começa com o padrão do perfil (uma coluna só). Se o
+  // banco ainda não tiver a coluna, começa desmarcado.
+  const aceitaAnunciosInput = document.getElementById('aceitaAnuncios');
+  if (aceitaAnunciosInput && loggedUser?.email) {
+    supabase.from('usuarios').select('aceita_anuncios').eq('email', loggedUser.email).maybeSingle()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (!aceitaAnunciosInput.dataset.mexido) aceitaAnunciosInput.checked = data?.aceita_anuncios === true;
+      })
+      .catch(err => console.warn('[VersusHub Anúncios] Padrão do perfil indisponível:', err?.message || err));
+    aceitaAnunciosInput.addEventListener('change', () => { aceitaAnunciosInput.dataset.mexido = '1'; });
+  }
   setupTileSelector('tipoPremioSelector', tipoPremioInput, (value) => {
     if (value !== 'nenhuma') {
       premiacaoCampos.style.display = 'block';
@@ -736,6 +773,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       taxaTipo: taxaTipoInput.value,
       taxaValor: taxaTipoInput.value === 'pago' ? (taxaValor.value || '').trim() : '',
+      aceita_anuncios: Boolean(aceitaAnunciosInput && aceitaAnunciosInput.checked),
 
       tipoPremio: tipoPremioInput.value,
       premio1: premio1.value.trim(),

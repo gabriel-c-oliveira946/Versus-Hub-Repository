@@ -421,6 +421,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <li><a href="/gerenciartorneios/gerentornindex.html"><i class="fa-solid fa-file-invoice" style="margin-right: 8px;"></i>Gerenciar Torneios</a></li>
         <li><a href="/equipes/gerenciar_equipes.html"><i class="fa-solid fa-list-check" style="margin-right: 8px;"></i>Gerenciar Equipes</a></li>
         <li><a href="/planos/planos.html"><i class="fa-solid fa-gem" style="margin-right: 8px;"></i>Planos</a></li>
+        <li><a href="/anunciar/anunciar.html"><i class="fa-solid fa-bullhorn" style="margin-right: 8px;"></i>Anunciar</a></li>
         <hr>
         <li><a href="#" id="trocarConta"><i class="fa-solid fa-arrow-right-arrow-left" style="margin-right: 8px;"></i>Mudar de conta</a></li>
         <li><a href="#" id="sairConta"><i class="fa-solid fa-right-from-bracket" style="margin-right: 8px;"></i>Sair da conta</a></li>

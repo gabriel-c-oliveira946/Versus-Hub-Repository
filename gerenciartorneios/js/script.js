@@ -2,6 +2,8 @@
 // Gerenciamento completo de torneios com Supabase (Edição, Exclusão, Inscrições e Chaveamento)
 
 import { supabase, enviarNotificacao, imagemParaStorage } from '/supabaseClient.js';
+import { prepararCampoAnunciosEdicao, valorCampoAnunciosEdicao, salvarAnunciosTorneio } from '/anuncios.js';
+import { ligarListaJogos } from '/jogos.js';
 import {
   gerarChaveamentoTorneio,
   carregarPartidasTorneio,
@@ -841,6 +843,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     `;
 
     document.body.appendChild(overlay);
+    prepararCampoAnunciosEdicao(overlay.querySelector('#formEditarTorneio'), torneio, '.modal-actions');
+    ligarListaJogos(overlay.querySelector('#editJogo'));
 
     const fechar = () => overlay.remove();
     overlay.querySelector('#btnFecharModal').addEventListener('click', fechar);
@@ -1130,6 +1134,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           return;
         }
 
+        // "Aceito anúncios": salvo à parte, só se mudou
+        const resAnuncios = await salvarAnunciosTorneio(supabase, torneio, valorCampoAnunciosEdicao(form));
+        if (resAnuncios.error) {
+          console.warn('[VersusHub Anúncios] Opção de anúncios não salva:', resAnuncios.error.message || resAnuncios.error);
+        }
+
         // Atualiza objeto em memória e cache local
         Object.assign(torneio, updatePayload);
         salvarTorneioCriadoLocal(torneio);
@@ -1139,7 +1149,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         fechar();
         if (resTrailer.error) {
-          showToast(`Torneio atualizado, mas o trailer não foi salvo: ${mensagemErroTrailer(resTrailer.error)}`, 'error');
+          showToast(`Torneio atualizado, mas o trailer não foi salvo: ${mensagemErroTrailer(resTrailer.error)}`
+            + (resAnuncios.error ? ' A opção de anúncios também não foi salva.' : ''), 'error');
+        } else if (resAnuncios.error) {
+          showToast('Torneio atualizado, mas a opção de anúncios não foi salva. Tente de novo.', 'error');
         } else {
           showToast('Torneio atualizado com sucesso!');
         }

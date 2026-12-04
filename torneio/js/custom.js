@@ -11,6 +11,9 @@ import {
   abrirModalConfirmacaoEncerramentoTorneio,
   removerTagNome
 } from '/torneio/js/brackets.js';
+import { prepararCampoAnunciosEdicao, valorCampoAnunciosEdicao, salvarAnunciosTorneio, exibirAnuncioTorneio } from '/anuncios.js';
+import { renderizarDivisaoTaxa, textoTaxaTorneio, confirmarPagamentoInscricao } from '/torneio/js/taxa-inscricao.js';
+import { ligarListaJogos } from '/jogos.js';
 
 // Limpeza preventiva total de torneios e equipes estáticos
 
@@ -692,16 +695,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (tagLocalizacao) tagLocalizacao.textContent = `Localização: ${localTexto}`;
   if (infoLocal) infoLocal.textContent = localTexto;
 
-  // Formatação de Taxa
-  let taxaFormatada = 'Gratuito';
-  if (torneio.taxaTipo === 'pago') {
-    taxaFormatada = 'Pago';
-    if (torneio.taxaValor) {
-      taxaFormatada += ' - R$ ' + Number(torneio.taxaValor).toFixed(2).replace('.', ',');
-    }
-  }
+  // Formatação de Taxa (taxaValor é texto: aceita "20", "20.5" e "20,50")
+  const taxaFormatada = textoTaxaTorneio(torneio);
   if (tagTaxa) tagTaxa.textContent = `Taxa: ${taxaFormatada}`;
   if (infoTaxa) infoTaxa.textContent = taxaFormatada;
+
+  // Inscrição paga: divisão organizador/plataforma (8%) e tarifa do meio de
+  // pagamento (só exibição; o pagamento é simulado)
+  renderizarDivisaoTaxa(torneio, document.getElementById('vhTaxaDivisao'));
+
+  // Anúncio "Patrocinado" (se o torneio aceitar e o visitante não for Pro+)
+  const containerAnuncio = document.getElementById('vhAnuncioTorneio');
+  if (containerAnuncio) {
+    const planoVisitante = (async () => {
+      const visitante = await getLoggedUser();
+      if (!visitante) return 'gratis';
+      const info = await infoPlanoDoUsuario({ email: visitante.email, id: visitante.id });
+      return info?.plano || 'gratis';
+    })().catch(() => 'gratis');
+    const mostrarAnuncio = () => exibirAnuncioTorneio({ supabase, torneio, container: containerAnuncio, planoVisitante });
+    mostrarAnuncio();
+    // O organizador mudou a opção na edição do torneio
+    document.addEventListener('vh:anuncios-torneio-mudou', mostrarAnuncio);
+  }
 
   // Status e Plataforma na barra lateral
   if (textoStatus) {
@@ -994,6 +1010,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           showToast('As vagas para este torneio foram esgotadas.');
           return;
         }
+
+        // Inscrição paga: checkout simulado antes de seguir com a inscrição
+        if (!(await confirmarPagamentoInscricao(torneio))) return;
 
         // Torneio Apenas Solo (1v1): Inscrição direta do usuário logado
         if (tipoInscricaoTorneio === 'Apenas Solo (1v1)') {
@@ -1605,6 +1624,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       setInputValue('customEditId', torneio.id);
       setInputValue('customEditNome', torneio.nome || '');
       setInputValue('customEditJogo', torneio.jogo || '');
+      ligarListaJogos(document.getElementById('customEditJogo'));
       setInputValue('customEditData', torneio.data || '');
       setInputValue('customEditStatus', torneio.status || 'Inscrições abertas');
       setInputValue('customEditModalidade', torneio.modalidade || 'online');
@@ -1617,6 +1637,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       setInputValue('customEditDescricao', torneio.descricao || '');
       setInputValue('customEditRegras', torneio.regras || '');
       setInputValue('customEditRequisitos', torneio.requisitos || '');
+      prepararCampoAnunciosEdicao(modal.querySelector('form'), torneio);
 
       const editTipoInscricao = document.getElementById('customEditTipoInscricao');
       const editMaxIntegrantes = document.getElementById('customEditMaxIntegrantes');
@@ -1850,6 +1871,15 @@ document.addEventListener('DOMContentLoaded', async () => {
           erroBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="font-size: 16px; flex-shrink: 0;"></i> <span><strong>Erro do Servidor:</strong> ${escapeHtml(msgErro)}</span>`;
           erroBox.style.display = 'flex';
           return;
+        }
+
+        // "Aceito anúncios": salvo à parte, só se mudou
+        const resAnuncios = await salvarAnunciosTorneio(supabase, torneio, valorCampoAnunciosEdicao(formEl));
+        if (resAnuncios.error) {
+          console.warn('[VersusHub Anúncios] Opção de anúncios não salva:', resAnuncios.error.message || resAnuncios.error);
+          showToast('As alterações foram salvas, mas a opção de anúncios não. Tente de novo.', 'warning');
+        } else if (resAnuncios.mudou) {
+          document.dispatchEvent(new CustomEvent('vh:anuncios-torneio-mudou'));
         }
 
         Object.assign(torneio, updatePayload);
