@@ -207,6 +207,12 @@
     <!-- Grid dinâmico onde os cards reais são injetados -->
     <div class="grid-torneios" id="gridTorneiosHome" style="display: none;" aria-live="polite" aria-busy="true"></div>
 
+    <!-- Paginação do grid: mostra os próximos 12 torneios -->
+    <div class="vh-carregar-mais" id="homeCarregarMaisWrap" hidden>
+      <button type="button" class="vh-btn-carregar-mais" id="btnCarregarMaisHome">Carregar mais</button>
+      <p class="vh-carregar-mais-erro" id="homeCarregarMaisErro" role="alert" hidden>Não foi possível carregar mais torneios. Tente novamente.</p>
+    </div>
+
     <!-- Mensagem de nenhum torneio encontrado / sem resultados -->
     <div id="no-tournaments-msg" style="display: none; text-align: center; padding: 50px 20px; background: #141419; border-radius: 16px; border: 1px dashed rgba(255, 255, 255, 0.12); max-width: 600px; margin: 30px auto; font-family: system-ui, sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
       <span style="font-size: 48px; display: block; margin-bottom: 16px; color: #ff3e3e;"><i class="fa-solid fa-gamepad"></i></span>

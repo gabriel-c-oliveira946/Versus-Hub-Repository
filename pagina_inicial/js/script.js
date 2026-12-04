@@ -650,13 +650,127 @@ document.addEventListener('DOMContentLoaded', () => {
     moba: 'Jogos MOBA'
   };
 
-  // Renderiza a lista de cards dinamicamente no grid da homepage
-  function renderizarGridTorneios(data, error, termo, categoria) {
+  // Paginação do grid: 12 cards por vez. A consulta pede 13 linhas; a 13ª só
+  // diz se ainda existe outra página (ela não é mostrada).
+  const TORNEIOS_POR_PAGINA = 12;
+  // Colunas do card. A view vw_torneios_destaque já traz o plano, a cor e o
+  // nome do organizador; a tabela torneios é só a reserva enquanto a view não
+  // existir no banco.
+  const COLUNAS_VIEW_DESTAQUE = 'id, nome, jogo, status, statusClass, data, banner, criadorEmail, categoria, plataforma, organizador_nome, plano, cor_nome';
+  const COLUNAS_TORNEIOS_RESERVA = 'id, nome, jogo, status, statusClass, data, banner, criadorEmail, categoria, plataforma';
+  let origemGrid = 'view';
+  let offsetGrid = 0;
+  let totalExibidoGrid = 0;
+  let requisicaoGrid = 0;
+
+  const carregarMaisWrap = document.getElementById('homeCarregarMaisWrap');
+  const btnCarregarMais = document.getElementById('btnCarregarMaisHome');
+  const carregarMaisErro = document.getElementById('homeCarregarMaisErro');
+
+  function estadoCarregarMais(estado) {
+    if (!carregarMaisWrap || !btnCarregarMais) return;
+    if (estado === 'oculto') {
+      carregarMaisWrap.hidden = true;
+      return;
+    }
+    carregarMaisWrap.hidden = false;
+    const carregando = estado === 'carregando';
+    btnCarregarMais.disabled = carregando;
+    btnCarregarMais.setAttribute('aria-busy', carregando ? 'true' : 'false');
+    btnCarregarMais.innerHTML = carregando
+      ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Carregando...'
+      : (estado === 'erro' ? 'Tentar novamente' : 'Carregar mais');
+    if (carregarMaisErro) carregarMaisErro.hidden = estado !== 'erro';
+  }
+
+  function atualizarBadgeFiltro(termo, categoria) {
+    if (!statusFiltro) return;
+    if (categoria || termo) {
+      statusFiltro.style.display = 'inline-block';
+      statusFiltro.innerHTML = `Exibindo <strong>${totalExibidoGrid}</strong> torneio(s) • <button type="button" id="btnResetarFiltrosBadge" style="background: none; border: none; color: #ff3e3e; text-decoration: underline; cursor: pointer; font-size: 13px; font-weight: 600; padding: 0 4px;">Limpar filtros</button>`;
+      const btnResetBadge = document.getElementById('btnResetarFiltrosBadge');
+      if (btnResetBadge) {
+        btnResetBadge.onclick = (e) => {
+          e.preventDefault();
+          limparTodosFiltros();
+        };
+      }
+    } else {
+      statusFiltro.style.display = 'none';
+    }
+  }
+
+  function htmlCardTorneio(t) {
+    const banner = t.banner || '/images/logo_versushub.png';
+    const idValido = t.id || t.id_torneio || (t.nome ? encodeURIComponent(t.nome) : '');
+    const link = (t.link && t.link.startsWith('/') && !t.link.includes('?')) ? t.link : ('/torneio/custom.html?id=' + encodeURIComponent(idValido));
+    let statusClass = t.statusClass || (
+      t.status && t.status.toLowerCase().includes('andamento') ? 'status-andamento' :
+      t.status && t.status.toLowerCase().includes('encerrado') ? 'status-encerrado' : 'status-aberto'
+    );
+    let statusTexto = escapeHtml(t.status || 'Inscrições abertas');
+
+    if (t.ao_vivo === true || t.transmissao_status === 'ao_vivo' || (t.status && t.status.toLowerCase().includes('ao vivo'))) {
+      statusTexto = "Ao Vivo <i class='fa-solid fa-tower-broadcast' style='margin-left: 4px;'></i>";
+      statusClass = 'status-andamento';
+    }
+
+    const nomeSeguro = escapeHtml(t.nome || 'Torneio');
+    const jogoSeguro = escapeHtml(t.jogo || 'Geral');
+    const catSegura = escapeHtml((t.categoria || 'Competitivo').toUpperCase());
+    const platSegura = escapeHtml((t.plataforma || 'Multi').toUpperCase());
+
+    if (window.setCachedImage && t.banner) {
+      window.setCachedImage(`torneio_banner_${t.id}`, t.banner);
+    }
+
+    // Organizador: a view já traz nome, plano e cor; na reserva (tabela
+    // torneios) a linha é preenchida depois por preencherOrganizadoresCards.
+    let organizador = '';
+    if (t.organizador_nome && typeof window.nomeComPlanoHTML === 'function') {
+      organizador = `<p class="data card-organizador vh-linha-nome">Organizador: <strong>${window.nomeComPlanoHTML(t.organizador_nome, { plano: t.plano, cor: t.cor_nome })}</strong></p>`;
+    } else if (t.criadorEmail && origemGrid !== 'view') {
+      organizador = `<p class="data card-organizador" data-email="${escapeHtml(t.criadorEmail)}" hidden></p>`;
+    }
+
+    return `
+      <article class="card-torneio"
+        data-id="${escapeHtml(t.id)}"
+        data-nome="${nomeSeguro}"
+        data-jogo="${jogoSeguro}"
+        data-categoria="${escapeHtml(t.categoria || '')}"
+        data-plataforma="${escapeHtml(t.plataforma || '')}"
+        data-status="${escapeHtml(t.status || '')}">
+
+        <img referrerpolicy="no-referrer" src="${escapeHtml(banner)}" alt="${nomeSeguro}" loading="lazy" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
+        <div class="card-info">
+          <h2>${nomeSeguro}</h2>
+          <p class="jogo">Jogo: ${jogoSeguro} • ${catSegura} • ${platSegura}</p>
+          <p class="data">Início: ${escapeHtml(t.data || 'Em breve')}</p>
+          ${organizador}
+          <p class="status ${escapeHtml(statusClass)}">${statusTexto}</p>
+          <a href="${link}"><button class="btn-detalhes">Ver detalhes</button></a>
+        </div>
+      </article>
+    `;
+  }
+
+  // Renderiza a lista de cards no grid da homepage.
+  // anexar: true quando é a página seguinte ("Carregar mais").
+  function renderizarGridTorneios(data, error, termo, categoria, { anexar = false, temMais = false } = {}) {
     if (homeLoading) homeLoading.style.display = 'none';
+    if (gridTorneiosHome) gridTorneiosHome.setAttribute('aria-busy', 'false');
 
     if (error) {
       console.warn('Erro ao carregar torneios no grid:', error);
+      if (anexar) {
+        // Os cards já mostrados continuam; só o botão vira "Tentar novamente"
+        estadoCarregarMais('erro');
+        return;
+      }
+      estadoCarregarMais('oculto');
       if (gridTorneiosHome) gridTorneiosHome.style.display = 'none';
+      if (statusFiltro) statusFiltro.style.display = 'none';
       if (noTournamentsMsg) {
         noTournamentsMsg.style.display = 'block';
         if (noTournamentsTitle) noTournamentsTitle.textContent = 'Erro ao Carregar Torneios';
@@ -665,9 +779,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const listaParaExibir = (Array.isArray(data) ? data : []).filter(
-      t => t 
-    );
+    const listaParaExibir = (Array.isArray(data) ? data : []).filter(t => t);
+    totalExibidoGrid = (anexar ? totalExibidoGrid : 0) + listaParaExibir.length;
 
     // Atualiza Título da seção
     if (termo && categoria) {
@@ -680,24 +793,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (tituloSecao) tituloSecao.textContent = 'Torneios em Destaque';
     }
 
-    // Atualiza badge de filtro ativo
-    if (statusFiltro) {
-      if (categoria || termo) {
-        statusFiltro.style.display = 'inline-block';
-        statusFiltro.innerHTML = `Exibindo <strong>${listaParaExibir.length}</strong> torneio(s) • <button type="button" id="btnResetarFiltrosBadge" style="background: none; border: none; color: #ff3e3e; text-decoration: underline; cursor: pointer; font-size: 13px; font-weight: 600; padding: 0 4px;">Limpar filtros</button>`;
-        const btnResetBadge = document.getElementById('btnResetarFiltrosBadge');
-        if (btnResetBadge) {
-          btnResetBadge.onclick = (e) => {
-            e.preventDefault();
-            limparTodosFiltros();
-          };
-        }
-      } else {
-        statusFiltro.style.display = 'none';
-      }
-    }
+    atualizarBadgeFiltro(termo, categoria);
 
-    if (listaParaExibir.length === 0) {
+    if (totalExibidoGrid === 0) {
+      estadoCarregarMais('oculto');
       if (gridTorneiosHome) gridTorneiosHome.style.display = 'none';
       if (noTournamentsMsg) {
         noTournamentsMsg.style.display = 'block';
@@ -720,69 +819,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (noTournamentsMsg) noTournamentsMsg.style.display = 'none';
 
-    // Renderiza os cards reais
     if (gridTorneiosHome) {
-      gridTorneiosHome.innerHTML = listaParaExibir.map(t => {
-        const banner = t.banner || '/images/logo_versushub.png';
-        const idValido = t.id || t.id_torneio || (t.nome ? encodeURIComponent(t.nome) : '');
-        const link = (t.link && t.link.startsWith('/') && !t.link.includes('?')) ? t.link : ('/torneio/custom.html?id=' + encodeURIComponent(idValido));
-        let statusClass = t.statusClass || (
-          t.status && t.status.toLowerCase().includes('andamento') ? 'status-andamento' :
-          t.status && t.status.toLowerCase().includes('encerrado') ? 'status-encerrado' : 'status-aberto'
-        );
-        let statusTexto = t.status || 'Inscrições abertas';
+      const html = listaParaExibir.map(htmlCardTorneio).join('');
+      if (anexar) {
+        gridTorneiosHome.insertAdjacentHTML('beforeend', html);
+      } else {
+        gridTorneiosHome.innerHTML = html;
+      }
 
-        if (t.ao_vivo === true || t.transmissao_status === 'ao_vivo' || (t.status && t.status.toLowerCase().includes('ao vivo'))) {
-          statusTexto = "Ao Vivo <i class='fa-solid fa-tower-broadcast' style='margin-left: 4px;'></i>";
-          statusClass = 'status-andamento';
-        }
-
-        const nomeSeguro = escapeHtml(t.nome || 'Torneio');
-        const jogoSeguro = escapeHtml(t.jogo || 'Geral');
-        const catSegura = (t.categoria || 'Competitivo').toUpperCase();
-        const platSegura = (t.plataforma || 'Multi').toUpperCase();
-
-        if (window.setCachedImage && t.banner) {
-          window.setCachedImage(`torneio_banner_${t.id}`, t.banner);
-        }
-
-        return `
-          <article class="card-torneio"
-            data-id="${t.id}"
-            data-nome="${nomeSeguro}"
-            data-jogo="${jogoSeguro}"
-            data-categoria="${t.categoria || ''}"
-            data-plataforma="${t.plataforma || ''}"
-            data-status="${t.status || ''}">
-            
-            <img referrerpolicy="no-referrer" src="${banner}" alt="${nomeSeguro}" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
-            <div class="card-info">
-              <h2>${nomeSeguro}</h2>
-              <p class="jogo">Jogo: ${jogoSeguro} • ${catSegura} • ${platSegura}</p>
-              <p class="data">Início: ${t.data || 'Em breve'}</p>
-              ${t.criadorEmail ? `<p class="data card-organizador" data-email="${escapeHtml(t.criadorEmail)}" hidden></p>` : ''}
-              <p class="status ${statusClass}">${statusTexto}</p>
-              <a href="${link}"><button class="btn-detalhes">Ver detalhes</button></a>
-            </div>
-          </article>
-        `;
-      }).join('');
-
-      // Organizador (com selo Pro/Pro+) preenchido depois, numa consulta só
-      import('/supabaseClient.js')
-        .then(m => m.preencherOrganizadoresCards(gridTorneiosHome))
-        .catch(err => console.warn('[VersusHub Planos] Organizadores dos cards indisponíveis:', err?.message || err));
+      if (origemGrid !== 'view') {
+        // Organizador (com selo Pro/Pro+) preenchido depois, numa consulta só
+        import('/supabaseClient.js')
+          .then(m => m.preencherOrganizadoresCards(gridTorneiosHome))
+          .catch(err => console.warn('[VersusHub Planos] Organizadores dos cards indisponíveis:', err?.message || err));
+      }
 
       gridTorneiosHome.style.display = 'grid';
       gridTorneiosHome.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
     }
+
+    estadoCarregarMais(temMais ? 'pronto' : 'oculto');
   }
 
-  // Monta a query com filtros para o Supabase
-  function construirQueryGrid(supabaseClient, categoria, termo) {
+  // Texto da busca seguro para o .or() do Supabase: tira os caracteres que
+  // quebram o filtro (vírgula, parênteses, aspas e *) e escapa % e _ (mesmo
+  // escape do supabaseClient.js) para o ilike comparar o texto digitado.
+  function padraoBuscaGrid(termo) {
+    return String(termo || '')
+      .replace(/[,()"*]/g, ' ')
+      .trim()
+      .replace(/[\\%_]/g, c => '\\' + c);
+  }
+
+  // Monta a query com filtros para o Supabase (uma página por vez)
+  function construirQueryGrid(supabaseClient, categoria, termo, offset = 0) {
+    const daView = origemGrid === 'view';
     let query = supabaseClient
-      .from('torneios')
-      .select('id, nome, jogo, status, statusClass, data, banner, criadorEmail');
+      .from(daView ? 'vw_torneios_destaque' : 'torneios')
+      .select(daView ? COLUNAS_VIEW_DESTAQUE : COLUNAS_TORNEIOS_RESERVA);
 
     // 1. Filtragem por categoria no Supabase
     if (categoria) {
@@ -803,21 +877,61 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 2. Filtragem por busca no Supabase
-    const t = (termo || '').trim();
+    const t = padraoBuscaGrid(termo);
     if (t) {
       query = query.or(`nome.ilike.%${t}%,jogo.ilike.%${t}%,categoria.ilike.%${t}%`);
     }
 
-    return query.order('created_at', { ascending: false }).limit(6);
+    // 3. Ordem: Pro+ e Pro primeiro, depois o mais recente (id desempata,
+    //    para a paginação não repetir nem pular cards)
+    if (daView) query = query.order('ordem_plano', { ascending: true });
+    return query
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(offset, offset + TORNEIOS_POR_PAGINA);
+  }
+
+  // A view ainda não existe no banco (SQL não rodado): usa a tabela torneios
+  function viewDestaqueAusente(error) {
+    if (!error) return false;
+    const texto = `${error.code || ''} ${error.message || ''}`;
+    return /PGRST205|42P01|vw_torneios_destaque/i.test(texto);
+  }
+
+  // Busca uma página do grid. Respostas antigas (de um filtro trocado no meio
+  // do caminho) são ignoradas.
+  async function buscarPaginaGrid(supabaseClient, offset) {
+    let res = await construirQueryGrid(supabaseClient, categoriaAtiva, termoBuscaAtivo, offset);
+    if (res?.error && origemGrid === 'view' && viewDestaqueAusente(res.error)) {
+      console.warn('[VersusHub] View vw_torneios_destaque indisponível; usando a tabela torneios.');
+      origemGrid = 'torneios';
+      res = await construirQueryGrid(supabaseClient, categoriaAtiva, termoBuscaAtivo, offset);
+    }
+    const linhas = Array.isArray(res?.data) ? res.data : [];
+    return {
+      data: linhas.slice(0, TORNEIOS_POR_PAGINA),
+      error: res?.error || null,
+      temMais: linhas.length > TORNEIOS_POR_PAGINA
+    };
+  }
+
+  function mostrarCarregandoGrid() {
+    if (homeLoading) homeLoading.style.display = 'flex';
+    if (gridTorneiosHome) {
+      gridTorneiosHome.style.display = 'none';
+      gridTorneiosHome.setAttribute('aria-busy', 'true');
+    }
+    if (noTournamentsMsg) noTournamentsMsg.style.display = 'none';
+    estadoCarregarMais('oculto');
   }
 
   // ===================================================================
   // CARREGAMENTO INICIAL PARALELO DA HOMEPAGE COM PROMISE.ALL
   // ===================================================================
   async function carregarDadosIniciaisHomepage() {
-    if (homeLoading) homeLoading.style.display = 'flex';
-    if (gridTorneiosHome) gridTorneiosHome.style.display = 'none';
-    if (noTournamentsMsg) noTournamentsMsg.style.display = 'none';
+    const minhaRequisicao = ++requisicaoGrid;
+    offsetGrid = 0;
+    mostrarCarregandoGrid();
 
     const carouselLoading = document.getElementById('carouselLoading');
     if (carouselLoading) carouselLoading.style.display = 'flex';
@@ -831,8 +945,8 @@ document.addEventListener('DOMContentLoaded', () => {
         : Promise.resolve({ data: null, error: null });
 
       const promessaGrid = gridTorneiosHome
-        ? construirQueryGrid(supabase, categoriaAtiva, termoBuscaAtivo)
-        : Promise.resolve({ data: null, error: null });
+        ? buscarPaginaGrid(supabase, 0)
+        : Promise.resolve({ data: null, error: null, temMais: false });
 
       const [resCarrossel, resGrid] = await Promise.all([
         promessaCarrossel,
@@ -843,33 +957,57 @@ document.addEventListener('DOMContentLoaded', () => {
         renderizarCarrossel(resCarrossel?.data || []);
       }
 
-      if (gridTorneiosHome) {
-        renderizarGridTorneios(resGrid?.data || [], resGrid?.error || null, termoBuscaAtivo, categoriaAtiva);
+      if (gridTorneiosHome && minhaRequisicao === requisicaoGrid) {
+        offsetGrid = resGrid.data.length;
+        renderizarGridTorneios(resGrid.data, resGrid.error, termoBuscaAtivo, categoriaAtiva, { temMais: resGrid.temMais });
       }
 
     } catch (err) {
       console.warn('Falha na consulta ao banco Supabase:', err);
       if (carouselEl) renderizarCarrossel([]);
-      if (gridTorneiosHome) renderizarGridTorneios([], err, termoBuscaAtivo, categoriaAtiva);
+      if (gridTorneiosHome && minhaRequisicao === requisicaoGrid) renderizarGridTorneios([], err, termoBuscaAtivo, categoriaAtiva);
     }
   }
 
   // Filtragem posterior dinâmica (quando o usuário clica em categoria ou pesquisa)
   async function carregarTorneiosSupabase() {
-    if (homeLoading) homeLoading.style.display = 'flex';
-    if (gridTorneiosHome) gridTorneiosHome.style.display = 'none';
-    if (noTournamentsMsg) noTournamentsMsg.style.display = 'none';
+    const minhaRequisicao = ++requisicaoGrid;
+    offsetGrid = 0;
+    mostrarCarregandoGrid();
 
     try {
       const supabase = await getSupabase();
-      const query = construirQueryGrid(supabase, categoriaAtiva, termoBuscaAtivo);
-      const res = await query;
-      renderizarGridTorneios(res?.data || [], res?.error || null, termoBuscaAtivo, categoriaAtiva);
+      const res = await buscarPaginaGrid(supabase, 0);
+      if (minhaRequisicao !== requisicaoGrid) return;
+      offsetGrid = res.data.length;
+      renderizarGridTorneios(res.data, res.error, termoBuscaAtivo, categoriaAtiva, { temMais: res.temMais });
     } catch (err) {
+      if (minhaRequisicao !== requisicaoGrid) return;
       console.warn('Erro ao filtrar torneios do Supabase:', err);
       renderizarGridTorneios([], err, termoBuscaAtivo, categoriaAtiva);
     }
   }
+
+  // "Carregar mais": próxima página, anexada ao fim do grid
+  async function carregarMaisTorneios() {
+    if (btnCarregarMais && btnCarregarMais.disabled) return;
+    const minhaRequisicao = requisicaoGrid;
+    estadoCarregarMais('carregando');
+    if (gridTorneiosHome) gridTorneiosHome.setAttribute('aria-busy', 'true');
+
+    try {
+      const supabase = await getSupabase();
+      const res = await buscarPaginaGrid(supabase, offsetGrid);
+      if (minhaRequisicao !== requisicaoGrid) return;
+      if (!res.error) offsetGrid += res.data.length;
+      renderizarGridTorneios(res.data, res.error, termoBuscaAtivo, categoriaAtiva, { anexar: true, temMais: res.temMais });
+    } catch (err) {
+      if (minhaRequisicao !== requisicaoGrid) return;
+      renderizarGridTorneios([], err, termoBuscaAtivo, categoriaAtiva, { anexar: true });
+    }
+  }
+
+  if (btnCarregarMais) btnCarregarMais.addEventListener('click', carregarMaisTorneios);
 
   function limparTodosFiltros() {
     categoriaAtiva = null;
@@ -1959,4 +2097,20 @@ window.carregarNotificacoes = carregarNotificacoes;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
   else iniciar();
+})();
+
+// =========================================================
+// BUSCA DO HEADER (sugestões de torneios, equipes e usuários)
+// =========================================================
+(function iniciarBuscaDoHeader() {
+  const iniciar = () => {
+    import('/pagina_inicial/js/busca-header.js')
+      .then(m => m.iniciarBuscaHeader())
+      .catch(err => console.warn('[VersusHub Busca] Busca do header indisponível:', err?.message || err));
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', iniciar);
+  } else {
+    iniciar();
+  }
 })();
