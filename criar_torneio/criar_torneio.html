@@ -428,7 +428,22 @@
               min="0"
               step="0.01"
               placeholder="Ex: 15.00"
+              aria-describedby="taxaRepasse"
             >
+            <p class="vh-taxa-repasse" id="taxaRepasse" aria-live="polite">
+              Informe o valor para ver quanto você recebe. A plataforma fica com 8% de cada inscrição; a tarifa do meio de pagamento (Pix 0,99% ou cartão 4,98%) é paga por quem se inscreve.
+            </p>
+          </div>
+
+          <!-- ACEITO ANÚNCIOS (preenchido com o padrão do perfil) -->
+          <div class="form-block full-row">
+            <div class="vh-switch-linha vh-anuncios-torneio">
+              <span class="vh-switch-textos">
+                <label for="aceitaAnuncios" class="vh-anuncios-titulo">Aceito anúncios nos meus torneios</label>
+                <span class="vh-switch-ajuda" id="aceitaAnunciosAjuda">Mostra um banner discreto de patrocinador na página deste torneio. Vem marcado conforme o padrão do seu perfil. Quem tem Pro+ nunca vê anúncios.</span>
+              </span>
+              <input type="checkbox" id="aceitaAnuncios" class="vh-switch" aria-describedby="aceitaAnunciosAjuda">
+            </div>
           </div>
 
           <!-- TIPO DE PREMIAÇÃO TILES -->
@@ -529,7 +544,8 @@
         <h1>Políticas</h1><br>
         <li><a href="/termos/termos.html#termos" style="text-decoration: none; color: inherit;">Termos de uso</a></li><br>
         <li><a href="/termos/termos.html#privacidade" style="text-decoration: none; color: inherit;">Política de Privacidade</a></li><br>
-        <li><a href="/termos/termos.html#termos" style="text-decoration: none; color: inherit;">Regras e Premiações</a></li>
+        <li><a href="/termos/termos.html#termos" style="text-decoration: none; color: inherit;">Regras e Premiações</a></li><br>
+        <li><a href="/anunciar/anunciar.html" style="text-decoration: none; color: inherit;">Anuncie no VersusHub</a></li>
       </div>
     </div>
   </footer>

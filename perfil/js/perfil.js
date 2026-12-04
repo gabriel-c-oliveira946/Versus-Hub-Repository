@@ -358,6 +358,53 @@ document.addEventListener("DOMContentLoaded", () => {
     return consulta.eq('email', String(user.email || '').toLowerCase().trim());
   }
 
+  // "Aceito anúncios nos meus torneios": padrão dos novos torneios. Lido numa
+  // consulta própria (uma coluna) para não quebrar o perfil se o banco ainda
+  // não tiver a coluna; salva assim que muda.
+  let aceitoAnunciosIniciado = false;
+  async function iniciarAceitoAnuncios() {
+    const toggle = document.getElementById('toggleAceitoAnuncios');
+    const status = document.getElementById('aceitoAnunciosStatus');
+    if (!toggle || aceitoAnunciosIniciado) return;
+    aceitoAnunciosIniciado = true;
+
+    let valorSalvo = false;
+    try {
+      const { supabase } = await import('/supabaseClient.js');
+      const { data, error } = await filtroDoDono(supabase.from('usuarios').select('aceita_anuncios')).maybeSingle();
+      if (error) throw error;
+      valorSalvo = data?.aceita_anuncios === true;
+      toggle.checked = valorSalvo;
+      toggle.disabled = false;
+      textoStatus(status, '');
+    } catch (err) {
+      console.warn('[VersusHub Anúncios] Preferência indisponível:', err?.message || err);
+      textoStatus(status, 'Não foi possível carregar esta opção agora.', 'erro');
+      return;
+    }
+
+    toggle.addEventListener('change', async () => {
+      const novo = toggle.checked;
+      toggle.disabled = true;
+      textoStatus(status, 'Salvando...');
+      try {
+        const { supabase } = await import('/supabaseClient.js');
+        const { error } = await filtroDoDono(supabase.from('usuarios').update({ aceita_anuncios: novo }));
+        if (error) throw error;
+        valorSalvo = novo;
+        textoStatus(status, novo
+          ? 'Salvo. Seus próximos torneios vão aceitar anúncios.'
+          : 'Salvo. Seus próximos torneios não vão aceitar anúncios.', 'ok');
+      } catch (err) {
+        console.warn('[VersusHub Anúncios] Erro ao salvar a preferência:', err?.message || err);
+        toggle.checked = valorSalvo;
+        textoStatus(status, 'Não foi possível salvar agora. Tente de novo.', 'erro');
+      } finally {
+        toggle.disabled = false;
+      }
+    });
+  }
+
   function textoStatus(el, msg, tipo = '') {
     if (!el) return;
     el.textContent = msg || '';
@@ -1003,6 +1050,7 @@ document.addEventListener("DOMContentLoaded", () => {
       // Renderiza os cards e inputs imediatamente com os dados atualizados do banco
       renderUserStatsCards(user);
       atualizarInterfaceDonoPerfil(user, isOwner);
+      if (isOwner) iniciarAceitoAnuncios();
       await updateUserRankingDisplay(user);
       carregarTorneiosCriadosEAtualizarUI(true);
       carregarTorneiosFavoritos(true);

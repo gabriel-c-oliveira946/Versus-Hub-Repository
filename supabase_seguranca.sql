@@ -33,6 +33,8 @@
 --  16. Imagens só no Storage: recusa Base64 (data:) novo em avatar/banner de
 --      usuários, logo/leaderAvatar de equipes e banner de torneios.
 --  17. Enquadramento do banner do perfil (banner_posicao, de 0 a 100%).
+--  19. Anúncios (simulado): "Aceito anúncios" no perfil e nos torneios e a
+--      tabela de campanhas, com regras de acesso e sorteio de uma campanha.
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
@@ -683,7 +685,7 @@ CREATE TRIGGER vh_proteger_pontos_consolidados
 --    Bucket público 'imagens': qualquer pessoa vê as imagens pelo link, mas só
 --    usuários logados enviam, e cada um só mexe nos próprios arquivos.
 --    Caminho dos arquivos: <pasta>/<id do usuário>/<arquivo>
---    (pastas: avatares, banners-perfil, logos, banners-torneio)
+--    (pastas: avatares, banners-perfil, logos, banners-torneio, banners-anuncio)
 --    Limite: 2 MB por arquivo, apenas JPEG, PNG, WebP e GIF.
 -- ------------------------------------------------------------------------------
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -1398,6 +1400,125 @@ CREATE TRIGGER vh_recusar_imagem_base64
 -- ------------------------------------------------------------------------------
 ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS banner_posicao SMALLINT DEFAULT 50
     CONSTRAINT usuarios_banner_posicao_check CHECK (banner_posicao BETWEEN 0 AND 100);
+
+-- ------------------------------------------------------------------------------
+-- 19. ANÚNCIOS (simulado)
+--     aceita_anuncios: padrão do perfil (usuarios) e escolha de cada torneio.
+--     campanhas_anuncio: qualquer pessoa lê só as campanhas ativas e dentro do
+--     período; o anunciante cria, edita, pausa e exclui só as próprias. O link
+--     e o banner precisam começar com https:// (nada de Base64).
+--     vh_sortear_campanha: devolve UMA campanha vigente compatível com o jogo
+--     (sorteada no banco), só com as colunas que a página do torneio usa.
+-- ------------------------------------------------------------------------------
+ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS aceita_anuncios BOOLEAN DEFAULT false;
+ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS aceita_anuncios BOOLEAN DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS public.campanhas_anuncio (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    anunciante_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+    titulo TEXT NOT NULL
+        CONSTRAINT campanhas_anuncio_titulo_check CHECK (char_length(btrim(titulo)) BETWEEN 3 AND 60),
+    banner_url TEXT NOT NULL
+        CONSTRAINT campanhas_anuncio_banner_check CHECK (banner_url ~ '^https://[^[:space:]]+$' AND char_length(banner_url) <= 500),
+    link TEXT NOT NULL
+        CONSTRAINT campanhas_anuncio_link_check CHECK (link ~ '^https://[^[:space:]/]+[^[:space:]]*$' AND char_length(link) <= 500),
+    jogos JSONB NOT NULL DEFAULT '[]'::jsonb
+        CONSTRAINT campanhas_anuncio_jogos_check CHECK (jsonb_typeof(jogos) = 'array' AND jsonb_array_length(jogos) <= 20),
+    inicio TIMESTAMPTZ NOT NULL DEFAULT now(),
+    fim TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ativa'
+        CONSTRAINT campanhas_anuncio_status_check CHECK (status IN ('ativa', 'pausada')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT campanhas_anuncio_periodo_check CHECK (fim > inicio)
+);
+
+CREATE INDEX IF NOT EXISTS idx_campanhas_anuncio_vigentes ON public.campanhas_anuncio (status, fim, inicio);
+CREATE INDEX IF NOT EXISTS idx_campanhas_anuncio_anunciante ON public.campanhas_anuncio (anunciante_id, created_at DESC);
+
+-- Jogos sempre em minúsculas, sem espaços nas pontas e sem repetir
+CREATE OR REPLACE FUNCTION public.vh_normalizar_campanha_anuncio()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.titulo := btrim(NEW.titulo);
+    NEW.link := btrim(NEW.link);
+    IF NEW.jogos IS NULL OR jsonb_typeof(NEW.jogos) <> 'array' THEN
+        NEW.jogos := '[]'::jsonb;
+    ELSE
+        SELECT coalesce(jsonb_agg(DISTINCT j), '[]'::jsonb) INTO NEW.jogos
+        FROM (
+            SELECT lower(btrim(x)) AS j
+            FROM jsonb_array_elements_text(NEW.jogos) AS x
+            WHERE btrim(x) <> ''
+        ) s;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS vh_normalizar_campanha_anuncio ON public.campanhas_anuncio;
+CREATE TRIGGER vh_normalizar_campanha_anuncio
+    BEFORE INSERT OR UPDATE ON public.campanhas_anuncio
+    FOR EACH ROW EXECUTE FUNCTION public.vh_normalizar_campanha_anuncio();
+
+ALTER TABLE public.campanhas_anuncio ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "campanhas_select_vigentes" ON public.campanhas_anuncio;
+CREATE POLICY "campanhas_select_vigentes" ON public.campanhas_anuncio
+    FOR SELECT USING (status = 'ativa' AND inicio <= now() AND fim >= now());
+
+DROP POLICY IF EXISTS "campanhas_select_proprias" ON public.campanhas_anuncio;
+CREATE POLICY "campanhas_select_proprias" ON public.campanhas_anuncio
+    FOR SELECT TO authenticated USING (anunciante_id = auth.uid());
+
+DROP POLICY IF EXISTS "campanhas_insert_proprias" ON public.campanhas_anuncio;
+CREATE POLICY "campanhas_insert_proprias" ON public.campanhas_anuncio
+    FOR INSERT TO authenticated WITH CHECK (anunciante_id = auth.uid());
+
+DROP POLICY IF EXISTS "campanhas_update_proprias" ON public.campanhas_anuncio;
+CREATE POLICY "campanhas_update_proprias" ON public.campanhas_anuncio
+    FOR UPDATE TO authenticated
+    USING (anunciante_id = auth.uid())
+    WITH CHECK (anunciante_id = auth.uid());
+
+DROP POLICY IF EXISTS "campanhas_delete_proprias" ON public.campanhas_anuncio;
+CREATE POLICY "campanhas_delete_proprias" ON public.campanhas_anuncio
+    FOR DELETE TO authenticated USING (anunciante_id = auth.uid());
+
+GRANT SELECT ON public.campanhas_anuncio TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.campanhas_anuncio TO authenticated;
+
+-- Sorteia uma campanha vigente para o jogo do torneio. Lista de jogos vazia =
+-- vale para todos; senão, o jogo do torneio precisa conter um dos jogos da
+-- campanha (ex.: "fifa" combina com "FIFA 25"). Roda com as regras (RLS) de
+-- quem consulta.
+CREATE OR REPLACE FUNCTION public.vh_sortear_campanha(p_jogo TEXT DEFAULT '')
+RETURNS TABLE (id UUID, titulo TEXT, banner_url TEXT, link TEXT)
+LANGUAGE sql
+VOLATILE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+    SELECT c.id, c.titulo, c.banner_url, c.link
+    FROM public.campanhas_anuncio c
+    WHERE c.status = 'ativa'
+      AND c.inicio <= now()
+      AND c.fim >= now()
+      AND (
+          c.jogos = '[]'::jsonb
+          OR EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements_text(c.jogos) AS j(nome)
+              WHERE strpos(lower(btrim(coalesce(p_jogo, ''))), j.nome) > 0
+          )
+      )
+    ORDER BY random()
+    LIMIT 1;
+$$;
+
+REVOKE ALL ON FUNCTION public.vh_sortear_campanha(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.vh_sortear_campanha(TEXT) TO anon, authenticated;
 
 -- Avisa a API do Supabase para enxergar as colunas novas na hora
 NOTIFY pgrst, 'reload schema';

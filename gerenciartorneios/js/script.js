@@ -2,6 +2,7 @@
 // Gerenciamento completo de torneios com Supabase (Edição, Exclusão, Inscrições e Chaveamento)
 
 import { supabase, enviarNotificacao, imagemParaStorage } from '/supabaseClient.js';
+import { prepararCampoAnunciosEdicao, valorCampoAnunciosEdicao, salvarAnunciosTorneio } from '/anuncios.js';
 import {
   gerarChaveamentoTorneio,
   carregarPartidasTorneio,
@@ -840,6 +841,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     `;
 
     document.body.appendChild(overlay);
+    prepararCampoAnunciosEdicao(overlay.querySelector('#formEditarTorneio'), torneio, '.modal-actions');
 
     const fechar = () => overlay.remove();
     overlay.querySelector('#btnFecharModal').addEventListener('click', fechar);
@@ -1119,6 +1121,13 @@ document.addEventListener('DOMContentLoaded', async () => {
           btnSalvar.disabled = false;
           btnSalvar.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Salvar Alterações';
           return;
+        }
+
+        // "Aceito anúncios": salvo à parte, só se mudou
+        const resAnuncios = await salvarAnunciosTorneio(supabase, torneio, valorCampoAnunciosEdicao(form));
+        if (resAnuncios.error) {
+          console.warn('[VersusHub Anúncios] Opção de anúncios não salva:', resAnuncios.error.message || resAnuncios.error);
+          showToast('As alterações foram salvas, mas a opção de anúncios não. Tente de novo.', 'error');
         }
 
         // Atualiza objeto em memória e cache local

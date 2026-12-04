@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anuncie no VersusHub</title>
+
+  <!-- CSS global -->
+  <link rel="stylesheet" href="/pagina_inicial/css/estilos.css">
+  <!-- CSS específico desta página -->
+  <link rel="stylesheet" href="/anunciar/css/anunciar.css">
+  <link rel="icon" href="/image/logo.png" sizes="32x32">
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <nav class="navbar">
+
+      <!-- ESQUERDA: menu + logo -->
+      <div class="header-left">
+
+        <!-- Botão do menu lateral (hambúrguer) -->
+        <button id="menuToggle" class="menu-button" aria-label="Abrir menu lateral">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="menu-svg"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+
+        <!-- LOGO -->
+        <div class="logo_header">
+          <a href="/">
+            <img referrerpolicy="no-referrer" src="/image/logo%20plus%20tipo%20textura.png" alt="VersusHub">
+          </a>
+        </div>
+
+      </div>
+
+      <!-- CENTRO: botões principais -->
+      <div class="botoes_header">
+        <a href="/aovivo/aovivo.html"><button id="aovivo_header">Ao Vivo</button></a>
+        <a href="/criar_torneio/criar_torneio.html"><button id="criar_header">Criar Torneio</button></a>
+        <a href="/equipes/equipes.html"><button id="equipes_header">Equipes</button></a>
+      </div>
+
+      <!-- DIREITA: pesquisa + entrar + cadastrar + usuário -->
+      <div class="header-right">
+
+        <!-- BOTÕES À DIREITA -->
+        <a href="/login/login.html" id="btentrar">Entrar</a>
+        <a href="/cadastro/cadastro.html" id="btcadastrar">Cadastrar-se</a>
+
+        <!-- ÍCONE DO USUÁRIO -->
+        <div class="user-icon">
+          <img referrerpolicy="no-referrer" src="/image/boneco_logo_ofc.png" alt="Usuário" id="userBtn">
+
+          <ul id="menuUser" class="hidden">
+            <li>
+              <a href="/login/login.html"><i class="fa-solid fa-right-to-bracket" style="margin-right: 8px;"></i>Login</a>
+            </li>
+            <hr>
+            <li>
+              <a href="/cadastro/cadastro.html"><i class="fa-solid fa-user-plus" style="margin-right: 8px;"></i>Cadastro</a>
+            </li>
+            <hr>
+            <li>
+              <a href="/gerenciartorneios/gerentornindex.html"><i class="fa-solid fa-file-invoice" style="margin-right: 8px;"></i>Gerenciar Torneios</a>
+            </li>
+            <li>
+              <a href="/equipes/gerenciar_equipes.html"><i class="fa-solid fa-list-check" style="margin-right: 8px;"></i>Gerenciar Equipes</a>
+            </li>
+          </ul>
+        </div>
+
+      </div>
+
+    </nav>
+  </header>
+  <!-- FIM HEADER -->
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="sidebar">
+    <h2 class="sidebar-title"></h2>
+    <nav class="sidebar-nav">
+      <a href="/"><i class="fa-solid fa-house" style="margin-right: 10px; width: 16px; text-align: center;"></i>Início</a>
+      <a href="/pagina_inicial/torneios.html"><i class="fa-solid fa-trophy" style="margin-right: 10px; width: 16px; text-align: center;"></i>Todos os torneios</a>
+      <a href="/aovivo/aovivo.html"><i class="fa-solid fa-tower-broadcast" style="margin-right: 10px; width: 16px; text-align: center;"></i>Torneios ao vivo</a>
+      <a href="/criar_torneio/criar_torneio.html"><i class="fa-solid fa-award" style="margin-right: 10px; width: 16px; text-align: center;"></i>Criar Torneio</a>
+      <a href="/equipes/equipes.html"><i class="fa-solid fa-users" style="margin-right: 10px; width: 16px; text-align: center;"></i>Equipes</a>
+      <a href="/ranking.html"><i class="fa-solid fa-users-viewfinder" style="margin-right: 10px; width: 16px; text-align: center;"></i>Jogadores e Ranking</a>
+      <a href="/gerenciartorneios/gerentornindex.html"><i class="fa-solid fa-file-invoice" style="margin-right: 10px; width: 16px; text-align: center;"></i>Gerenciar torneios</a>
+      <a href="/equipes/gerenciar_equipes.html"><i class="fa-solid fa-list-check" style="margin-right: 10px; width: 16px; text-align: center;"></i>Gerenciar Equipes</a>
+      <a href="/termos/termos.html"><i class="fa-solid fa-briefcase" style="margin-right: 10px; width: 16px; text-align: center;"></i>Termos de Uso</a>
+      <a href="/feedback/feedback.html"><i class="fa-solid fa-star" style="margin-right: 10px; width: 16px; text-align: center;"></i>Enviar feedback / Sugestão</a>
+    </nav>
+  </aside>
+
+  <!-- efeito da tela ficar escura no fundo -->
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+  <!-- FIM SIDEBAR -->
+
+
+<main class="anunciar-main">
+
+  <!-- CABEÇALHO DA PÁGINA -->
+  <section class="anunciar-header">
+    <h1>Anuncie no VersusHub</h1>
+    <p>Mostre um banner discreto, com a etiqueta "Patrocinado", na página dos torneios que aceitam anúncios. Você escolhe os jogos e o período. Quem tem Pro+ não vê anúncios.</p>
+    <p class="anunciar-preco"><strong>R$ 150</strong> por mês, por campanha</p>
+    <div class="anunciar-aviso-simulado" role="note">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      <span>Pagamento simulado (Mercado Pago na versão final)</span>
+    </div>
+  </section>
+
+  <!-- ESTADO DA PÁGINA: carregando ou não logado -->
+  <div id="anunciarEstado" class="anunciar-estado" role="status" aria-live="polite">
+    <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+    <span>Carregando...</span>
+  </div>
+
+  <div class="anunciar-conteudo" id="anunciarConteudo" hidden>
+
+    <!-- NOVA CAMPANHA -->
+    <section class="anunciar-card" aria-labelledby="tituloNovaCampanha">
+      <h2 id="tituloNovaCampanha">Nova campanha</h2>
+
+      <form id="formCampanha" novalidate>
+        <div class="anunciar-campo">
+          <label for="campanhaTitulo">Título</label>
+          <input type="text" id="campanhaTitulo" maxlength="60" required autocomplete="off" aria-describedby="campanhaTituloAjuda" placeholder="Ex.: Loja Gamer - 10% de desconto">
+          <span class="anunciar-ajuda" id="campanhaTituloAjuda">De 3 a 60 caracteres. Também é o texto alternativo do banner. <span id="campanhaTituloContador">0/60</span></span>
+        </div>
+
+        <div class="anunciar-campo">
+          <label for="campanhaBanner">Banner</label>
+          <input type="file" id="campanhaBanner" accept="image/jpeg,image/png,image/webp" required aria-describedby="campanhaBannerAjuda">
+          <span class="anunciar-ajuda" id="campanhaBannerAjuda">JPEG, PNG ou WebP. A imagem é cortada no formato 970x250 e convertida em JPEG (no máximo 970x250).</span>
+          <div class="anunciar-previa" id="campanhaPrevia" hidden>
+            <span class="vh-anuncio-etiqueta">Patrocinado</span>
+            <img id="campanhaPreviaImg" alt="Prévia do banner" width="970" height="250">
+            <span class="anunciar-ajuda" id="campanhaPreviaInfo"></span>
+          </div>
+        </div>
+
+        <div class="anunciar-campo">
+          <label for="campanhaLink">Link</label>
+          <input type="url" id="campanhaLink" maxlength="500" required inputmode="url" autocomplete="url" placeholder="https://" aria-describedby="campanhaLinkAjuda">
+          <span class="anunciar-ajuda" id="campanhaLinkAjuda">Precisa começar com https://. Abre em nova aba.</span>
+        </div>
+
+        <fieldset class="anunciar-campo anunciar-jogos">
+          <legend>Jogos</legend>
+          <span class="anunciar-ajuda" id="campanhaJogosAjuda">Marque os jogos dos torneios onde o banner pode aparecer. Sem nenhum marcado, aparece em todos.</span>
+          <div class="anunciar-jogos-lista">
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="CS:GO"><span>CS:GO</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Counter-Strike 2"><span>Counter-Strike 2</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Valorant"><span>Valorant</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Free Fire"><span>Free Fire</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="League of Legends"><span>League of Legends</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Wild Rift"><span>Wild Rift</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="FIFA 25"><span>FIFA 25</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="EA SPORTS FC 25"><span>EA SPORTS FC 25</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Fortnite"><span>Fortnite</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="PUBG"><span>PUBG</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Apex Legends"><span>Apex Legends</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Rocket League"><span>Rocket League</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Rainbow Six Siege"><span>Rainbow Six Siege</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Dota 2"><span>Dota 2</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Clash Royale"><span>Clash Royale</span></label>
+            <label class="anunciar-jogo"><input type="checkbox" name="jogo" value="Brawl Stars"><span>Brawl Stars</span></label>
+          </div>
+          <label for="campanhaOutrosJogos" class="anunciar-sublabel">Outros jogos (separados por vírgula)</label>
+          <input type="text" id="campanhaOutrosJogos" maxlength="200" autocomplete="off" placeholder="Ex.: Xadrez, Tekken 8">
+        </fieldset>
+
+        <fieldset class="anunciar-campo anunciar-periodo">
+          <legend>Período</legend>
+          <div class="anunciar-periodo-datas">
+            <div>
+              <label for="campanhaInicio" class="anunciar-sublabel">Início</label>
+              <input type="date" id="campanhaInicio" required>
+            </div>
+            <div>
+              <label for="campanhaFim" class="anunciar-sublabel">Fim</label>
+              <input type="date" id="campanhaFim" required>
+            </div>
+          </div>
+          <p class="anunciar-resumo" id="campanhaResumo" aria-live="polite"></p>
+        </fieldset>
+
+        <p class="anunciar-erro" id="campanhaErro" role="alert" hidden></p>
+
+        <button type="submit" class="anunciar-btn-principal" id="btnContratar">
+          <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> <span>Ir para o pagamento</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- MINHAS CAMPANHAS -->
+    <section class="anunciar-card" aria-labelledby="tituloMinhasCampanhas">
+      <h2 id="tituloMinhasCampanhas">Minhas campanhas</h2>
+      <div id="campanhasEstado" class="anunciar-lista-estado" role="status" aria-live="polite"></div>
+      <ul class="anunciar-lista" id="listaCampanhas"></ul>
+      <div class="anunciar-mais" id="campanhasMaisWrap" hidden>
+        <button type="button" class="anunciar-btn-secundario" id="btnCampanhasMais">Carregar mais</button>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div id="footer_content">
+    <div id="footer_logo">
+      <img referrerpolicy="no-referrer" src="/image/logo.png" alt="VersusHub" id="logofooter">
+    </div>
+
+    <div id="footer_sobrenos">
+      <h1>Sobre Nós</h1>
+      <p>O Versus Hub conecta jogadores, equipes e organizadores em um ambiente competitivo completo.</p>
+    </div>
+
+    <div id="footer_versushub">
+      <h1>Versus Hub</h1>
+      <p><br>Torneios | Equipes | Rankings <br>Suporte ativo todos os dias</p>
+    </div>
+
+    <div id="footer_politicas">
+      <h1>Políticas</h1><br>
+      <li><a href="/termos/termos.html#termos" style="text-decoration: none; color: inherit;">Termos de uso</a></li><br>
+      <li><a href="/termos/termos.html#privacidade" style="text-decoration: none; color: inherit;">Política de Privacidade</a></li><br>
+      <li><a href="/termos/termos.html#termos" style="text-decoration: none; color: inherit;">Regras e Premiações</a></li><br>
+      <li><a href="/anunciar/anunciar.html" style="text-decoration: none; color: inherit;">Anuncie no VersusHub</a></li>
+    </div>
+  </div>
+</footer>
+
+
+<!-- JS -->
+<script src="/pagina_inicial/js/script.js"></script>
+<script type="module" src="/anunciar/js/anunciar.js"></script>
+
+</body>
+</html>
