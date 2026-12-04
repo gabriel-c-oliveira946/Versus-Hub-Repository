@@ -3,7 +3,8 @@ window.__perfilJsLoaded = true;
 
 // Colunas dos cards de torneio do perfil (favoritos e criados): só o que o card
 // usa, em vez de select('*'), para gastar menos tráfego do Supabase
-// Banner do perfil (coluna banner): até 1200x600 (proporção 2:1 do perfil),
+// Banner do perfil (coluna banner): até 1200x600 (o perfil mostra em 3:1 e a
+// sobra na altura permite ajustar o enquadramento),
 // em JPEG com qualidade 0,8. A mesma imagem serve para cards e listas.
 const BANNER_MAX_LARGURA = 1200;
 const BANNER_MAX_ALTURA = 600;

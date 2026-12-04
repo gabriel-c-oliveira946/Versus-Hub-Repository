@@ -29,8 +29,12 @@
     }
 
     /* ===== BANNER DO PERFIL ===== */
+    /* Banner e conteúdo empilhados na mesma célula da grade: a altura do hero
+       é a do banner (só cresce se o conteúdo não couber nele) */
     .profile-hero {
       position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
       background: #111116;
       border-radius: 20px;
       border: 2px solid #2a2a38;
@@ -39,10 +43,15 @@
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
     }
 
-    /* Imagem de backdrop: proporção 2:1 (altura mínima no celular) */
+    /* Imagem de backdrop: proporção 3:1, no máximo 400px de altura
+       (mínimo de 180px no celular). A prévia da aba Aparência usa a mesma
+       proporção, para o enquadramento salvo bater com o que aparece aqui. */
     .profile-banner-bg {
+      grid-area: 1 / 1;
+      align-self: start;
       width: 100%;
-      aspect-ratio: 2 / 1;
+      aspect-ratio: 3 / 1;
+      max-height: 400px;
       overflow: hidden;
       position: relative;
     }
@@ -66,23 +75,25 @@
       background: linear-gradient(
         to top,
         #111116 0%,
-        rgba(17, 17, 22, 0.9) 14%,
-        rgba(17, 17, 22, 0.65) 28%,
-        rgba(17, 17, 22, 0.3) 46%,
-        rgba(17, 17, 22, 0.08) 68%,
+        rgba(17, 17, 22, 0.88) 20%,
+        rgba(17, 17, 22, 0.62) 38%,
+        rgba(17, 17, 22, 0.28) 58%,
+        rgba(17, 17, 22, 0.07) 80%,
         rgba(17, 17, 22, 0.02) 100%
       );
     }
 
-    /* Conteúdo principal sobreposto */
+    /* Conteúdo sobreposto à parte de baixo do banner */
     .profile-header-content {
+      grid-area: 1 / 1;
+      align-self: end;
       position: relative;
       display: flex;
       align-items: flex-end;
       gap: 30px;
-      padding: 0 40px 40px;
-      margin-top: -100px; /* Sobrepõe o avatar sobre o banner */
+      padding: 20px 40px 28px;
       z-index: 10;
+      min-width: 0;
     }
 
     .profile-avatar-container {
@@ -794,27 +805,19 @@
 
     @media (max-width: 768px) {
       .profile-banner-bg {
-        min-height: 220px;
+        min-height: 180px;
       }
 
-      /* No celular o nome fica sobre a parte de baixo: sombra sobe um pouco mais */
-      .profile-banner-bg::after {
-        background: linear-gradient(
-          to top,
-          #111116 0%,
-          rgba(17, 17, 22, 0.9) 22%,
-          rgba(17, 17, 22, 0.6) 42%,
-          rgba(17, 17, 22, 0.2) 66%,
-          rgba(17, 17, 22, 0.03) 100%
-        );
-      }
-
+      /* No celular o conteúdo fica em coluna e não cabe nos 180px: ele vai
+         para a linha de baixo e só o avatar sobe sobre a base do banner */
       .profile-header-content {
+        grid-area: 2 / 1;
+        align-self: start;
         flex-direction: column;
         align-items: center;
         text-align: center;
-        padding: 0 24px 30px;
-        margin-top: -80px;
+        padding: 0 24px 26px;
+        margin-top: -70px;
       }
 
       .profile-avatar-container {

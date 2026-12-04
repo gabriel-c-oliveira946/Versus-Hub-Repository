@@ -2250,13 +2250,15 @@ label {
 }
 
 /* ==========================================================================
-   BANNER DO PERFIL: proporção 2:1 e ajuste de enquadramento (todos os planos)
+   BANNER DO PERFIL: proporção 3:1 e ajuste de enquadramento (todos os planos)
+   Mesma proporção do banner do perfil público, para o enquadramento ajustado
+   aqui bater com o que aparece lá.
    ========================================================================== */
 .banner-preview-box {
   position: relative;
   height: auto;
-  max-height: none;
-  aspect-ratio: 2 / 1;
+  max-height: 400px;
+  aspect-ratio: 3 / 1;
 }
 
 .banner-preview-box img,
@@ -2414,7 +2416,7 @@ label {
 
 @media (max-width: 768px) {
   .banner-preview-box {
-    min-height: 160px;
+    min-height: 180px;
   }
 
   .banner-ajuste-salvar,
