@@ -340,6 +340,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // e, abaixo, "Plano Pro", "Plano Pro+" ou "Plano Grátis · Conheça os planos".
   // infoForcada vem da página de planos logo depois de trocar de plano.
   function desenharPlanoMenu(user, info) {
+    // "Seja Pro" (header, menu lateral e faixa da home) só no plano Grátis
+    if (user && typeof window.vhAplicarOfertaPro === "function") {
+      window.vhAplicarOfertaPro((info?.plano || "gratis") === "gratis");
+    }
     const nomeEl = document.getElementById("vhMenuNome");
     const planoEl = document.getElementById("vhMenuPlano");
     if (!nomeEl || !planoEl || !user) return;
@@ -379,6 +383,8 @@ document.addEventListener("DOMContentLoaded", () => {
   function aplicarEstadoHeader(user) {
     if (user && user.nome) {
       // ---------- USUÁRIO LOGADO ----------
+      // "Seja Pro" fica escondido até o plano ser lido do banco
+      if (typeof window.vhAplicarOfertaPro === "function") window.vhAplicarOfertaPro(false);
       if (btEntrar) btEntrar.style.display = "none";
       if (btCadastrar) btCadastrar.style.display = "none";
 
@@ -461,6 +467,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } else {
       // ---------- NINGUÉM LOGADO ----------
+      if (typeof window.vhAplicarOfertaPro === "function") window.vhAplicarOfertaPro(true);
       desativarEscutaNotificacoes();
       if (btEntrar) btEntrar.style.display = "";
       if (btCadastrar) btCadastrar.style.display = "";
@@ -2113,4 +2120,86 @@ window.carregarNotificacoes = carregarNotificacoes;
   } else {
     iniciar();
   }
+})();
+
+// =========================================================
+// "SEJA PRO" (só para quem está deslogado ou no plano Grátis)
+// - header: botão dourado; onde o header fica apertado vira só o selo, ou
+//   sai do header e aparece no topo do menu lateral (regras em estilos.css);
+// - menu lateral: item "Seja Pro";
+// - home: faixa "Organize sem limites", que pode ser fechada (fica lembrado).
+// =========================================================
+(function iniciarOfertaPro() {
+  const CHAVE_FAIXA_FECHADA = 'vh_faixa_pro_fechada';
+  // Selo dourado (o mesmo desenho do selo Pro+ de supabaseClient.js)
+  const SELO_DOURADO = '<svg class="vh-seja-pro-selo" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 1.6 20.6 5v6.4c0 5.3-3.6 9.4-8.6 10.9-5-1.5-8.6-5.6-8.6-10.9V5Z" fill="#f59e0b" stroke="#fbbf24" stroke-width="1.2" stroke-linejoin="round"/><path d="M7.6 7.8 12 16.6l4.4-8.8" fill="none" stroke="#1a1a24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  let mostrarOferta = null;
+
+  function faixaFechada() {
+    try { return localStorage.getItem(CHAVE_FAIXA_FECHADA) === '1'; } catch (e) { return false; }
+  }
+
+  function garantirBotaoHeader() {
+    let btn = document.getElementById('vhSejaPro');
+    if (btn) return btn;
+    const headerRight = document.querySelector('.navbar .header-right') || document.querySelector('.header-right');
+    if (!headerRight) return null;
+    btn = document.createElement('a');
+    btn.id = 'vhSejaPro';
+    btn.className = 'vh-seja-pro';
+    btn.href = '/planos/planos.html';
+    btn.title = 'Seja Pro: conheça os planos';
+    btn.innerHTML = SELO_DOURADO + '<span class="vh-seja-pro-texto">Seja Pro</span>';
+    const antes = headerRight.querySelector(':scope > #btentrar')
+      || headerRight.querySelector(':scope > #vhNotifBellWrapper')
+      || headerRight.querySelector(':scope > .user-icon');
+    headerRight.insertBefore(btn, antes || null);
+    return btn;
+  }
+
+  function garantirItemLateral() {
+    let item = document.getElementById('vhSidebarSejaPro');
+    if (item) return item;
+    const nav = document.querySelector('#sidebar .sidebar-nav');
+    if (!nav) return null;
+    item = document.createElement('a');
+    item.id = 'vhSidebarSejaPro';
+    item.className = 'vh-sidebar-seja-pro';
+    item.href = '/planos/planos.html';
+    item.innerHTML = SELO_DOURADO + '<span>Seja Pro</span>';
+    nav.insertBefore(item, nav.firstChild);
+    return item;
+  }
+
+  function ligarFaixa() {
+    const faixa = document.getElementById('vhFaixaPro');
+    if (!faixa || faixa.dataset.ligada) return faixa;
+    faixa.dataset.ligada = '1';
+    const fechar = faixa.querySelector('.vh-faixa-pro-fechar');
+    if (fechar) {
+      fechar.addEventListener('click', () => {
+        try { localStorage.setItem(CHAVE_FAIXA_FECHADA, '1'); } catch (e) {}
+        faixa.hidden = true;
+      });
+    }
+    return faixa;
+  }
+
+  function aplicar(mostrar) {
+    mostrarOferta = !!mostrar;
+    const btn = garantirBotaoHeader();
+    const item = garantirItemLateral();
+    const faixa = ligarFaixa();
+    if (btn) btn.hidden = !mostrarOferta;
+    if (item) item.hidden = !mostrarOferta;
+    if (faixa) faixa.hidden = !mostrarOferta || faixaFechada();
+  }
+
+  window.vhAplicarOfertaPro = function (mostrar) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => aplicar(mostrar), { once: true });
+    } else {
+      aplicar(mostrar);
+    }
+  };
 })();

@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS public.torneios (
     "premiacaoExtra" TEXT DEFAULT '',
     requisitos TEXT DEFAULT '',
     link TEXT,
+    trailer_url TEXT, -- só YouTube; só Pro e Pro+ gravam (supabase_seguranca.sql, seção 20)
     "tipoInscricao" TEXT DEFAULT 'Solo ou Equipe',
     "maxIntegrantes" INTEGER DEFAULT 5,
     "maxParticipantes" INTEGER DEFAULT 16,
@@ -172,6 +173,8 @@ ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS "tipoInscricao" T
 ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS "maxIntegrantes" INTEGER DEFAULT 5;
 ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS formato TEXT DEFAULT 'Mata-Mata (Eliminatória)';
 ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS chave_gerada BOOLEAN DEFAULT false;
+-- Trailer do torneio (YouTube). Formato e plano conferidos na seção 20 do supabase_seguranca.sql.
+ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS trailer_url TEXT;
 ALTER TABLE IF EXISTS public.inscricoes ADD COLUMN IF NOT EXISTS equipe_nome TEXT DEFAULT '';
 ALTER TABLE IF EXISTS public.inscricoes ADD COLUMN IF NOT EXISTS lineup JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE IF EXISTS public.partidas ADD COLUMN IF NOT EXISTS formato TEXT DEFAULT 'numerico';

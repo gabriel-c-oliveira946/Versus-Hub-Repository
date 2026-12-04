@@ -122,6 +122,8 @@
       <a href="/ranking.html"><i class="fa-solid fa-users-viewfinder" style="margin-right: 10px; width: 16px; text-align: center;"></i>Jogadores e Ranking</a>
       <a href="/gerenciartorneios/gerentornindex.html"><i class="fa-solid fa-file-invoice" style="margin-right: 10px; width: 16px; text-align: center;"></i>Gerenciar torneios</a>
       <a href="/equipes/gerenciar_equipes.html"><i class="fa-solid fa-list-check" style="margin-right: 10px; width: 16px; text-align: center;"></i>Gerenciar Equipes</a>
+      <a href="/planos/planos.html"><i class="fa-solid fa-gem" style="margin-right: 10px; width: 16px; text-align: center;"></i>Planos</a>
+      <a href="/anunciar/anunciar.html"><i class="fa-solid fa-bullhorn" style="margin-right: 10px; width: 16px; text-align: center;"></i>Anunciar</a>
       <a href="/termos/termos.html"><i class="fa-solid fa-briefcase" style="margin-right: 10px; width: 16px; text-align: center;"></i>Termos de Uso</a>
       <a href="/feedback/feedback.html"><i class="fa-solid fa-star" style="margin-right: 10px; width: 16px; text-align: center;"></i>Enviar feedback / Sugestão</a>
     </nav>
@@ -188,6 +190,16 @@
     <button class="btn-filtro-categoria" data-categoria-filtro="cartas" aria-label="Filtrar jogos de Cartas" title="Card Games"><img referrerpolicy="no-referrer" src="/image/card_game.png" alt="Card Game"></button>
 
   </div>
+
+  <!-- FAIXA "CONHEÇA O PRO" (só deslogados e plano Grátis; controlada em js/script.js) -->
+  <aside class="vh-faixa-pro" id="vhFaixaPro" aria-label="Planos Pro" hidden>
+    <a class="vh-faixa-pro-link" href="/planos/planos.html">
+      <i class="fa-solid fa-gem" aria-hidden="true"></i>
+      <span>Organize sem limites, <strong>conheça o Pro</strong></span>
+      <i class="fa-solid fa-arrow-right vh-faixa-pro-seta" aria-hidden="true"></i>
+    </a>
+    <button type="button" class="vh-faixa-pro-fechar" aria-label="Fechar" title="Fechar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+  </aside>
 
   <!-- SEÇÃO DINÂMICA DE TORNEIOS DA HOMEPAGE (CONSULTA EXCLUSIVA AO BANCO DE DADOS) -->
   <section class="bloco-categoria" id="categorias">

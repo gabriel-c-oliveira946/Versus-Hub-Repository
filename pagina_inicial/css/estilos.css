@@ -1657,6 +1657,73 @@ gap: 100px;
   box-sizing: border-box;
 }
 
+/* Header entre 769 e 1200px: sem login, os blocos (logo, 3 botões, Entrar e
+   Cadastrar-se) passavam da largura da tela até uns 925px. Aqui eles ficam
+   mais compactos, com folga para mais um ícone no header. O prefixo "header"
+   faz estas regras valerem também onde torneios.css repete o header. */
+@media (min-width: 769px) and (max-width: 1200px) {
+  header .navbar {
+    padding: 0 14px;
+  }
+
+  header .header-left {
+    gap: 6px;
+  }
+
+  header .logo_header img {
+    width: 118px;
+    margin-left: 4px;
+  }
+
+  header .botoes_header {
+    gap: 6px;
+    padding: 4px 6px;
+  }
+
+  header .botoes_header button {
+    min-width: 0;
+    height: 36px;
+    padding: 0 11px;
+    font-size: 12px;
+    letter-spacing: 0.2px;
+  }
+
+  header .header-right {
+    gap: 6px;
+  }
+
+  header #btentrar,
+  header #btcadastrar {
+    height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 900px) {
+  header .navbar {
+    padding: 0 12px;
+  }
+
+  header .logo_header img {
+    width: 104px;
+  }
+
+  header .botoes_header {
+    padding: 4px;
+  }
+
+  header .botoes_header button {
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+
+  header #btentrar,
+  header #btcadastrar {
+    padding: 0 10px;
+  }
+}
+
 /* Acessibilidade para leitores de tela */
 .sr-only {
   position: absolute;
@@ -4824,7 +4891,7 @@ body .botoes_header #criar_header:hover {
 
 /* Telas médias: só a lupa no header; o campo abre num painel embaixo dela
    (o campo fixo empurrava os botões de Entrar/Cadastrar para fora da tela) */
-@media (max-width: 1100px) and (min-width: 769px) {
+@media (max-width: 1200px) and (min-width: 769px) {
   .vh-busca-abrir {
     display: inline-flex;
   }
@@ -5022,5 +5089,469 @@ body .botoes_header #criar_header:hover {
 
   .vh-btn-exportar-chave {
     margin-left: 0;
+  }
+}
+
+/* ==============================================================================
+   "SEJA PRO" (só deslogados e plano Grátis; o JS fica em js/script.js)
+   - telas largas: botão com o selo dourado e o texto;
+   - faixas mais apertadas: só o selo (o texto fica para leitores de tela);
+   - onde nem o selo cabe: sai do header e aparece no topo do menu lateral.
+   ============================================================================== */
+.vh-seja-pro[hidden],
+.vh-sidebar-seja-pro[hidden],
+.vh-faixa-pro[hidden] {
+  display: none !important;
+}
+
+.vh-seja-pro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 15px 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(245, 158, 11, 0.08));
+  color: #fcd34d;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.vh-seja-pro:hover {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(245, 158, 11, 0.14));
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+.vh-seja-pro:focus-visible,
+.vh-sidebar-seja-pro:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
+.vh-seja-pro-selo {
+  flex-shrink: 0;
+  display: block;
+}
+
+/* Só o selo: o texto continua no link para leitores de tela */
+@media (min-width: 1201px) and (max-width: 1365px) {
+  .vh-seja-pro {
+    width: 40px;
+    padding: 0;
+  }
+
+  .vh-seja-pro .vh-seja-pro-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+/* Celular e 769 a 1200px: o header já está cheio; o "Seja Pro" vai para o menu lateral */
+@media (max-width: 1200px) {
+  .navbar .vh-seja-pro {
+    display: none;
+  }
+}
+
+/* Celulares bem estreitos (até 380px): logo um pouco menor para o ícone do
+   usuário não passar da borda (em torneios.html o logo e os botões são maiores) */
+@media (max-width: 380px) {
+  header .logo_header img {
+    width: 66px !important;
+    max-width: 66px !important;
+  }
+}
+
+/* Item do menu lateral: só aparece onde o botão saiu do header */
+.sidebar-nav a.vh-sidebar-seja-pro {
+  display: none;
+}
+
+@media (max-width: 1200px) {
+  .sidebar-nav a.vh-sidebar-seja-pro {
+    display: flex;
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.1);
+    border-left-color: #f59e0b;
+  }
+
+  /* mesmo alinhamento dos ícones dos outros itens (16px + 10px de margem) */
+  .sidebar-nav a.vh-sidebar-seja-pro .vh-seja-pro-selo {
+    margin-right: 8px;
+  }
+
+  .sidebar-nav a.vh-sidebar-seja-pro:hover {
+    background: rgba(245, 158, 11, 0.2);
+    color: #fde68a;
+    border-left-color: #fbbf24;
+  }
+}
+
+/* ==============================================================================
+   HOME: FAIXA "ORGANIZE SEM LIMITES, CONHEÇA O PRO"
+   ============================================================================== */
+.vh-faixa-pro {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 1160px;
+  margin: 18px auto 0;
+  padding: 0 6px 0 0;
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.06);
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* mesma largura útil da seção "Torneios em Destaque" (1200px - 2 x 20px) */
+@media (max-width: 1200px) {
+  .vh-faixa-pro {
+    margin-left: 20px;
+    margin-right: 20px;
+  }
+}
+
+.vh-faixa-pro-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 6px 11px 16px;
+  color: #d4d4d8;
+  font-size: 14px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.vh-faixa-pro-link > .fa-gem {
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
+.vh-faixa-pro-link strong {
+  color: #fcd34d;
+  font-weight: 700;
+}
+
+.vh-faixa-pro-seta {
+  margin-left: auto;
+  color: #fbbf24;
+  font-size: 12px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.vh-faixa-pro-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.vh-faixa-pro-link:hover .vh-faixa-pro-seta {
+  transform: translateX(3px);
+}
+
+.vh-faixa-pro-link:focus-visible,
+.vh-faixa-pro-fechar:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.vh-faixa-pro-fechar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.vh-faixa-pro-fechar:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+@media (max-width: 768px) {
+  .vh-faixa-pro {
+    margin: 14px 16px 0;
+  }
+
+  .vh-faixa-pro-link {
+    padding: 10px 4px 10px 12px;
+    font-size: 13.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-seja-pro,
+  .vh-faixa-pro-seta {
+    transition: none;
+  }
+}
+
+/* ==============================================================================
+   TRAILER DO TORNEIO (Pro e Pro+; o JS fica em /trailer.js)
+   ============================================================================== */
+.vh-trailer-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vh-trailer-campo .vh-trailer-rotulo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vh-trailer-selo {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fcd34d;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* Na criação do torneio o campo segue os outros campos do formulário */
+.form-block .vh-trailer-input {
+  background: #1b1b22;
+  border: 1.5px solid #272735;
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 14px;
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-block .vh-trailer-input:focus {
+  border-color: #d41111;
+}
+
+.vh-trailer-campo .vh-trailer-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.vh-trailer-campo .vh-trailer-input[aria-invalid] {
+  border-color: #f87171;
+}
+
+.vh-trailer-ajuda {
+  color: #a1a1aa;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.vh-trailer-campo[data-estado="bloqueado"] .vh-trailer-ajuda .fa-lock {
+  color: #fbbf24;
+  margin-right: 2px;
+}
+
+.vh-trailer-link-planos {
+  color: #fcd34d;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.vh-trailer-link-planos:hover {
+  color: #fde68a;
+}
+
+.vh-trailer-erro {
+  color: #f87171;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.vh-trailer-erro[hidden] {
+  display: none;
+}
+
+/* Botão sobre o banner (o selo de status fica no canto esquerdo) */
+.vh-trailer-btn {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.vh-trailer-btn .fa-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #d41111;
+  font-size: 10px;
+  padding-left: 2px;
+  box-sizing: border-box;
+}
+
+.vh-trailer-btn:hover {
+  background: rgba(212, 17, 17, 0.9);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.vh-trailer-btn:hover .fa-play {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.vh-trailer-btn:focus-visible,
+.vh-trailer-fechar:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .vh-trailer-btn {
+    right: 10px;
+    bottom: 10px;
+    padding: 7px 13px 7px 10px;
+    font-size: 13px;
+  }
+}
+
+html.vh-trailer-aberto,
+html.vh-trailer-aberto body {
+  overflow: hidden;
+}
+
+.vh-trailer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 6000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.82);
+  box-sizing: border-box;
+}
+
+.vh-trailer-modal {
+  width: min(960px, 100%);
+  background: #121217;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+/* Shorts: vídeo em pé, limitado pela altura da tela */
+.vh-trailer-modal.vertical {
+  width: min(420px, 100%, calc((100vh - 110px) * 9 / 16));
+  width: min(420px, 100%, calc((100dvh - 110px) * 9 / 16));
+  min-width: min(260px, 100%);
+}
+
+.vh-trailer-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 16px;
+}
+
+.vh-trailer-titulo {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vh-trailer-fechar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e4e4e7;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.vh-trailer-fechar:hover {
+  background: rgba(212, 17, 17, 0.25);
+  color: #ffffff;
+}
+
+.vh-trailer-player {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - 110px);
+  background: #000000;
+}
+
+.vh-trailer-modal.vertical .vh-trailer-player {
+  aspect-ratio: 9 / 16;
+}
+
+.vh-trailer-player iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-trailer-btn {
+    transition: none;
   }
 }

@@ -1,4 +1,5 @@
 // /criar_torneio/js/criar.js
+import { prepararCampoTrailer, conferirCampoTrailer, valorCampoTrailer } from '/trailer.js';
 import { supabase, imagemParaStorage, inserirComColunasDisponiveis, normalizarPlano, LIMITE_TORNEIOS_GRATIS } from '/supabaseClient.js';
 
 // Limpeza preventiva total de torneios estáticos
@@ -166,6 +167,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
   }
+
+  // Trailer (Pro e Pro+), logo depois do banner; bloqueado no Grátis
+  const campoTrailerCriacao = prepararCampoTrailer({
+    antesDe: document.querySelector('#stepPanel1 .form-grid'),
+    emailOrganizador: loggedUser?.email || '',
+    classeExtra: 'form-block full-row'
+  });
 
   const premio1 = document.getElementById('premio1');
   const premio2 = document.getElementById('premio2');
@@ -404,6 +412,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       if (!plataformaInput.value) {
         feedbackMsg.textContent = 'Por favor, selecione a plataforma principal.';
+        feedbackMsg.style.color = '#ef4444';
+        return false;
+      }
+      if (campoTrailerCriacao && !conferirCampoTrailer(campoTrailerCriacao)) {
+        feedbackMsg.textContent = 'Confira o link do trailer: ele precisa ser do YouTube.';
         feedbackMsg.style.color = '#ef4444';
         return false;
       }
@@ -733,6 +746,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       requisitos: requisitos.value.trim(),
       link: '/torneio/custom.html?id=' + id
     };
+
+    // Trailer (Pro e Pro+): só entra no cadastro se o plano permitir
+    const trailerCriacao = valorCampoTrailer(campoTrailerCriacao);
+    if (trailerCriacao.liberado && trailerCriacao.valor) novoTorneio.trailer_url = trailerCriacao.valor;
 
     try {
       // 1. Inserir no Supabase (tabela torneios). Se o banco não tiver alguma coluna,

@@ -14,6 +14,7 @@ import {
   showBracketToast,
   abrirModalConfirmacaoEncerramentoTorneio
 } from '/torneio/js/brackets.js';
+import { prepararCampoTrailer, conferirCampoTrailer, salvarTrailerTorneio, mensagemErroTrailer } from '/trailer.js';
 
 function obterMaxIntegrantesTorneio(t) {
   if (!t) return 5;
@@ -970,8 +971,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Salvamento com Upload
     const form = overlay.querySelector('#formEditarTorneio');
+    // Trailer (Pro e Pro+) na aba Aparência; bloqueado no Grátis
+    const campoTrailer = prepararCampoTrailer({
+      dentro: overlay.querySelector('#tabAparencia'),
+      valor: torneio.trailer_url || '',
+      emailOrganizador: torneio.criadorEmail || '',
+      classeExtra: 'modal-field'
+    });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (campoTrailer && !conferirCampoTrailer(campoTrailer, () => overlay.querySelector('[data-tab-target="tabAparencia"]')?.click())) return;
       const btnSalvar = form.querySelector('#btnSalvarEdicao');
       btnSalvar.disabled = true;
       btnSalvar.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvando...';
@@ -1125,8 +1134,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         Object.assign(torneio, updatePayload);
         salvarTorneioCriadoLocal(torneio);
 
+        // Trailer: atualização própria, só se mudou
+        const resTrailer = await salvarTrailerTorneio(supabase, torneio, campoTrailer);
+
         fechar();
-        showToast('Torneio atualizado com sucesso!');
+        if (resTrailer.error) {
+          showToast(`Torneio atualizado, mas o trailer não foi salvo: ${mensagemErroTrailer(resTrailer.error)}`, 'error');
+        } else {
+          showToast('Torneio atualizado com sucesso!');
+        }
         render('created');
       } catch (err) {
         const msgErro = err?.message || 'Falha inesperada ao tentar salvar';

@@ -35,6 +35,7 @@
 --  17. Enquadramento do banner do perfil (banner_posicao, de 0 a 100%).
 --  18. View vw_torneios_destaque (Home): torneios com plano e cor do nome do
 --      organizador, para mostrar Pro+ e Pro primeiro.
+--  20. Trailer do torneio (YouTube), só para organizadores Pro e Pro+.
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
@@ -1437,6 +1438,67 @@ LEFT JOIN LATERAL (
 ) org ON true;
 
 GRANT SELECT ON public.vw_torneios_destaque TO anon, authenticated;
+
+-- ------------------------------------------------------------------------------
+-- 20. TRAILER DO TORNEIO (Pro e Pro+)
+--     trailer_url: link do YouTube (youtube.com/watch?v=..., youtu.be/... ou
+--     youtube.com/shorts/...), sempre com https://. O formato é conferido pela
+--     restrição torneios_trailer_url_check.
+--     Só organizadores 'pro' ou 'pro_plus' gravam (criam ou trocam) o link;
+--     remover (NULL) é sempre permitido. Se o plano cair, o link fica guardado
+--     e o site deixa de mostrar o trailer.
+-- ------------------------------------------------------------------------------
+ALTER TABLE IF EXISTS public.torneios ADD COLUMN IF NOT EXISTS trailer_url TEXT;
+
+ALTER TABLE public.torneios DROP CONSTRAINT IF EXISTS torneios_trailer_url_check;
+ALTER TABLE public.torneios ADD CONSTRAINT torneios_trailer_url_check CHECK (
+    trailer_url IS NULL OR (
+        char_length(trailer_url) <= 300 AND (
+            trailer_url ~ '^https://(www\.|m\.)?youtube\.com/watch\?([^#[:space:]]*&)?v=[A-Za-z0-9_-]{11}([&#][^[:space:]]*)?$'
+            OR trailer_url ~ '^https://youtu\.be/[A-Za-z0-9_-]{11}([?#][^[:space:]]*)?$'
+            OR trailer_url ~ '^https://(www\.|m\.)?youtube\.com/shorts/[A-Za-z0-9_-]{11}([?#][^[:space:]]*)?$'
+        )
+    )
+);
+
+-- Sem SECURITY DEFINER de propósito (como vh_limitar_torneios_gratis):
+-- current_user precisa ser quem está gravando; usuarios tem leitura pública.
+CREATE OR REPLACE FUNCTION public.vh_validar_trailer_torneio()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+    v_plano TEXT;
+BEGIN
+    NEW.trailer_url := nullif(btrim(coalesce(NEW.trailer_url, '')), '');
+    IF NEW.trailer_url IS NULL THEN
+        RETURN NEW; -- sem trailer ou removendo: sempre permitido
+    END IF;
+    IF TG_OP = 'UPDATE' AND NEW.trailer_url IS NOT DISTINCT FROM OLD.trailer_url THEN
+        RETURN NEW; -- não mudou: o link antigo fica guardado mesmo se o plano cair
+    END IF;
+    IF current_user NOT IN ('anon', 'authenticated') THEN
+        RETURN NEW; -- painel do Supabase / service role
+    END IF;
+
+    SELECT u.plano INTO v_plano
+      FROM public.usuarios u
+     WHERE lower(trim(u.email)) = lower(trim(coalesce(NEW."criadorEmail", '')))
+     LIMIT 1;
+
+    IF coalesce(v_plano, 'gratis') NOT IN ('pro', 'pro_plus') THEN
+        RAISE EXCEPTION 'O trailer do torneio é exclusivo dos planos Pro e Pro+.'
+            USING HINT = 'vh_trailer_pro';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS vh_validar_trailer_torneio ON public.torneios;
+CREATE TRIGGER vh_validar_trailer_torneio
+    BEFORE INSERT OR UPDATE ON public.torneios
+    FOR EACH ROW EXECUTE FUNCTION public.vh_validar_trailer_torneio();
 
 -- Avisa a API do Supabase para enxergar as colunas novas na hora
 NOTIFY pgrst, 'reload schema';

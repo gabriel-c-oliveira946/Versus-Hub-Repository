@@ -1,5 +1,6 @@
 // /torneio/js/custom.js
 import { supabase, enviarNotificacao, imagemParaStorage, infoPlanoDoUsuario, nomeComPlanoHTML } from '/supabaseClient.js';
+import { prepararCampoTrailer, conferirCampoTrailer, salvarTrailerTorneio, mensagemErroTrailer, exibirTrailerTorneio } from '/trailer.js';
 import {
   carregarPartidasTorneio,
   renderizarChaveamentoVisual,
@@ -481,6 +482,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (detBanner) {
     detBanner.src = torneio.banner || '/images/logo_versushub.png';
     detBanner.alt = torneio.nome || 'Banner do torneio';
+    // Trailer (Pro e Pro+): botão "Assistir trailer" sobre o banner
+    exibirTrailerTorneio({ torneio, banner: detBanner.closest('.torneio-banner') });
   }
 
   // Status Badge
@@ -1682,6 +1685,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         previewImg.onerror = () => { previewImg.src = '/images/logo_versushub.png'; };
       }
 
+      // Trailer (Pro e Pro+), logo depois do banner; bloqueado no Grátis
+      const grupoBanner = modal.querySelector('#customEditBannerFile')?.closest('.modal-form-group');
+      if (grupoBanner && grupoBanner.nextElementSibling) {
+        prepararCampoTrailer({
+          antesDe: grupoBanner.nextElementSibling,
+          valor: torneio.trailer_url || '',
+          emailOrganizador: torneio.criadorEmail || loggedUser?.email || '',
+          classeExtra: 'modal-form-group'
+        });
+      }
+
       modal.style.display = 'flex';
     }
 
@@ -1692,6 +1706,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     async function salvarEdicaoTorneioSubmit(e) {
       e.preventDefault();
       const formEl = e.target;
+      const campoTrailer = formEl.querySelector('.vh-trailer-campo');
+      if (campoTrailer && !conferirCampoTrailer(campoTrailer)) return;
       const btnSave = document.getElementById('btnSalvarModalEditarTorneio');
       if (btnSave) {
         btnSave.disabled = true;
@@ -1845,6 +1861,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             localStorage.setItem('vh_createdTournaments', JSON.stringify(allCreated));
           }
         } catch (e) {}
+
+        // Trailer: atualização própria, só se mudou (as outras alterações já foram salvas)
+        const resTrailer = await salvarTrailerTorneio(supabase, torneio, campoTrailer);
+        if (resTrailer.error) showToast(`As outras alterações foram salvas, mas o trailer não: ${mensagemErroTrailer(resTrailer.error)}`, 'error');
+        if (detBanner) exibirTrailerTorneio({ torneio, banner: detBanner.closest('.torneio-banner') });
 
         if (detBanner) detBanner.src = torneio.banner;
         if (detNome) detNome.textContent = torneio.nome;
