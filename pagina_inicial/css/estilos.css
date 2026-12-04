@@ -2118,11 +2118,11 @@ html.vh-checkout-aberto {
   }
 }
 
-/* Header entre 769 e 1100px: sem login, os blocos (logo, 3 botões, Entrar e
+/* Header entre 769 e 1200px: sem login, os blocos (logo, 3 botões, Entrar e
    Cadastrar-se) passavam da largura da tela até uns 925px. Aqui eles ficam
    mais compactos, com folga para mais um ícone no header. O prefixo "header"
    faz estas regras valerem também onde torneios.css repete o header. */
-@media (min-width: 769px) and (max-width: 1100px) {
+@media (min-width: 769px) and (max-width: 1200px) {
   header .navbar {
     padding: 0 14px;
   }
@@ -5352,7 +5352,7 @@ body .botoes_header #criar_header:hover {
 
 /* Telas médias: só a lupa no header; o campo abre num painel embaixo dela
    (o campo fixo empurrava os botões de Entrar/Cadastrar para fora da tela) */
-@media (max-width: 1100px) and (min-width: 769px) {
+@media (max-width: 1200px) and (min-width: 769px) {
   .vh-busca-abrir {
     display: inline-flex;
   }
