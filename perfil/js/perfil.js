@@ -3,6 +3,12 @@ window.__perfilJsLoaded = true;
 
 // Colunas dos cards de torneio do perfil (favoritos e criados): só o que o card
 // usa, em vez de select('*'), para gastar menos tráfego do Supabase
+// Banner do perfil (coluna banner): até 1200x600 (proporção 2:1 do perfil),
+// em JPEG com qualidade 0,8. A mesma imagem serve para cards e listas.
+const BANNER_MAX_LARGURA = 1200;
+const BANNER_MAX_ALTURA = 600;
+const BANNER_QUALIDADE = 0.8;
+
 const COLUNAS_CARD_TORNEIO = 'id, nome, jogo, data, formato, banner, status, "statusClass", link, "criadorEmail"';
 
 // Limpeza preventiva total de equipes e torneios estáticos
@@ -655,7 +661,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Versão estática: primeiro quadro desenhado num <canvas> e salvo em JPEG
       textoStatus(status, 'Gerando a versão estática...');
-      const estatica = await m.comprimirImagemCanvas(arquivo, 600, 300, 0.6);
+      const estatica = await m.comprimirImagemCanvas(arquivo, BANNER_MAX_LARGURA, BANNER_MAX_ALTURA, BANNER_QUALIDADE);
       if (!estatica || !estatica.startsWith('data:image/jpeg')) {
         throw new Error('não foi possível gerar a versão estática do GIF.');
       }
@@ -1201,8 +1207,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!file) return;
     if (bannerUploadHint) bannerUploadHint.textContent = `Processando banner: ${file.name}...`;
     try {
-      const dataUrl = await compressImage(file, 600, 300, 0.6);
+      const dataUrl = await compressImage(file, BANNER_MAX_LARGURA, BANNER_MAX_ALTURA, BANNER_QUALIDADE);
       if (!dataUrl) return;
+      // Se o navegador não conseguir redesenhar a imagem, compressImage devolve
+      // o arquivo original: não envia (o banner sempre vai em JPEG redimensionado)
+      if (!dataUrl.startsWith('data:image/jpeg')) {
+        throw new Error('Não foi possível processar esta imagem. Tente outro arquivo (JPG, PNG ou WEBP).');
+      }
 
       // Envia ao Storage antes de mexer na tela; se falhar, nada é salvo
       if (bannerUploadHint) bannerUploadHint.textContent = `Enviando banner: ${file.name}...`;
