@@ -1192,8 +1192,6 @@ function abrirModalEdicao(equipe) {
       const logoAtual = (equipeSelecionada && String(equipeSelecionada.id) === String(teamId))
         ? equipeSelecionada.logo
         : (editTeamLogoImg ? editTeamLogoImg.src : '/image/logo.png');
-      const novoLogo = await imagemParaStorage(editTeamLogoDataUrl || logoAtual || '/image/logo.png', 'logos');
-
       const novaRegiao = document.getElementById('editTeamRegiao').value.trim() || 'Brasil';
       const novoSobre = document.getElementById('editTeamSobre').value.trim();
 
@@ -1201,14 +1199,28 @@ function abrirModalEdicao(equipe) {
       btnSave.disabled = true;
       btnSave.textContent = 'Salvando...';
 
+      // A logo vai para o Storage; se o envio falhar, nada é salvo em Base64
+      let novoLogo = null;
+      try {
+        novoLogo = await imagemParaStorage(editTeamLogoDataUrl || logoAtual || '/image/logo.png', 'logos');
+      } catch (eImg) {
+        if (editTeamLogoDataUrl) {
+          showToast(eImg.message, 'error');
+          btnSave.disabled = false;
+          btnSave.textContent = 'Salvar Alterações';
+          return;
+        }
+        novoLogo = null; // logo antiga em Base64: fica como está no banco
+      }
+
       const updatePayload = {
         nome: novoNome,
         tag: novaTag,
         jogos: novosJogos,
-        logo: novoLogo,
         regiao: novaRegiao,
         sobre: novoSobre
       };
+      if (novoLogo) updatePayload.logo = novoLogo;
 
       try {
         // 1. Atualiza no Supabase

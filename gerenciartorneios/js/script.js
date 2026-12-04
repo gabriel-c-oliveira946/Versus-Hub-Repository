@@ -994,8 +994,25 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         bannerFinal = bannerComprimidoDataUrl || bannerPreview.src;
 
-        // Envia para o Storage (bucket 'imagens'); o torneio guarda só a URL
-        bannerFinal = await imagemParaStorage(bannerFinal, 'banners-torneio');
+        // Envia para o Storage (bucket 'imagens'); o torneio guarda só a URL.
+        // Se o envio falhar, mostra o erro e não salva (nunca grava Base64).
+        try {
+          bannerFinal = await imagemParaStorage(bannerFinal, 'banners-torneio');
+        } catch (eImg) {
+          showToast(eImg.message, 'error');
+          let errorBox = form.querySelector('.modal-error-feedback');
+          if (!errorBox) {
+            errorBox = document.createElement('div');
+            errorBox.className = 'modal-error-feedback';
+            errorBox.style.cssText = 'color: #ef4444; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); padding: 12px 16px; border-radius: 8px; font-size: 13px; margin-top: 14px; display: flex; align-items: center; gap: 8px; line-height: 1.4;';
+            form.appendChild(errorBox);
+          }
+          errorBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="font-size: 16px; flex-shrink: 0;"></i> <span>${escapeHtml(eImg.message)}</span>`;
+          errorBox.style.display = 'flex';
+          btnSalvar.disabled = false;
+          btnSalvar.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Salvar Alterações';
+          return;
+        }
       }
 
       const novoNome = form.querySelector('#editNome').value.trim();

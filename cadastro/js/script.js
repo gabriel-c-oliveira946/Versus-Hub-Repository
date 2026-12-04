@@ -282,6 +282,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       // 2. Gravação garantida e síncrona na tabela public.usuarios no Supabase
+      // Só as colunas que a sessão abaixo usa (menos tráfego que select('*'))
+      const COLUNAS_PERFIL_CADASTRO = 'id, nome, avatar, bio, regiao, plataformas, "jogosFavoritos", stats, conquistas';
       let profile = null;
 
       // 2.1 Gravação direta no Supabase com confirmação de sucesso
@@ -303,7 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const { data: dbData, error: dbErr } = await supabase
           .from('usuarios')
           .upsert([payloadGravar], { onConflict: 'email' })
-          .select('*')
+          .select(COLUNAS_PERFIL_CADASTRO)
           .maybeSingle();
 
         if (dbErr) {
@@ -346,7 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const { data: basicInsert, error: basicErr } = await supabase
             .from('usuarios')
             .insert([{ email, nome }])
-            .select('*')
+            .select(COLUNAS_PERFIL_CADASTRO)
             .maybeSingle();
 
           if (basicErr) {

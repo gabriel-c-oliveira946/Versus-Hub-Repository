@@ -26,10 +26,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let equipe = null;
 
+  // Só as colunas que esta página usa (menos tráfego que select('*'))
+  const COLUNAS_EQUIPE = 'id, nome, tag, jogos, plataforma, regiao, limite, sobre, logo, "leaderName", "leaderAvatar", "leaderEmail", "torneiosGanhos", "torneiosAtuais"';
+
   try {
     const { data: dbEquipe, error } = await supabase
       .from('equipes')
-      .select('*')
+      .select(COLUNAS_EQUIPE)
       .eq('id', id)
       .single();
 
@@ -61,7 +64,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Fallback 3: Tenta carregar via REST direto
   if (!equipe) {
     try {
-      const resp = await fetch(`https://qhnajddajpqzueropwul.supabase.co/rest/v1/equipes?id=eq.${encodeURIComponent(id)}&select=*`, {
+      const resp = await fetch(`https://qhnajddajpqzueropwul.supabase.co/rest/v1/equipes?id=eq.${encodeURIComponent(id)}&select=${encodeURIComponent(COLUNAS_EQUIPE.replace(/\s+/g, ''))}`, {
         headers: {
           'apikey': 'sb_publishable_UvcPG7ubk8Cf88lOt8I7nA_Jnjqyk6P',
           'Authorization': 'Bearer sb_publishable_UvcPG7ubk8Cf88lOt8I7nA_Jnjqyk6P'
@@ -174,7 +177,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const { data: membrosData, error: membrosErr } = await supabase
         .from('membros_equipe')
-        .select('*')
+        .select('id, user_email')
         .in('equipe_id', [String(equipe.id), String(equipe.nome)])
         .eq('status', 'Aceito');
 
@@ -323,7 +326,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           try {
             const { data: userReqs } = await supabase
               .from('membros_equipe')
-              .select('*')
+              .select('status')
               .eq('user_email', loggedUser.email)
               .in('equipe_id', [String(equipe.id), String(equipe.nome)]);
 
@@ -588,7 +591,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (torneioIds.length > 0) {
           const { data: dbTorneios, error: tornErr } = await supabase
             .from('torneios')
-            .select('*')
+            .select('id, nome, banner, jogo, status, link')
             .in('id', torneioIds);
 
           if (!tornErr && Array.isArray(dbTorneios) && dbTorneios.length > 0) {
@@ -731,7 +734,6 @@ document.addEventListener('DOMContentLoaded', async () => {
           // A imagem escolhida vinha sem compressão (podia ter vários MB)
           try { novoLogo = await comprimirImagemCanvas(tplEditLogoDataUrl, 200, 200, 0.6); } catch (eComp) {}
         }
-        novoLogo = await imagemParaStorage(novoLogo, 'logos');
 
         const btnSave = document.getElementById('btnSalvarModalTemplateEdit');
         if (btnSave) {
@@ -739,14 +741,29 @@ document.addEventListener('DOMContentLoaded', async () => {
           btnSave.textContent = 'Salvando...';
         }
 
+        // A logo vai para o Storage; se o envio falhar, nada é salvo em Base64
+        try {
+          novoLogo = await imagemParaStorage(novoLogo, 'logos');
+        } catch (eImg) {
+          if (tplEditLogoDataUrl) {
+            showToast(eImg.message);
+            if (btnSave) {
+              btnSave.disabled = false;
+              btnSave.textContent = 'Salvar Alterações';
+            }
+            return;
+          }
+          novoLogo = null; // logo antiga em Base64: fica como está no banco
+        }
+
         const updatePayload = {
           nome: novoNome,
           tag: novaTag,
           jogos: novosJogos,
-          logo: novoLogo,
           regiao: novaRegiao,
           sobre: novoSobre
         };
+        if (novoLogo) updatePayload.logo = novoLogo;
 
         try {
           // 1. Atualiza no Supabase

@@ -1,6 +1,10 @@
 // /perfil/js/perfil.js
 window.__perfilJsLoaded = true;
 
+// Colunas dos cards de torneio do perfil (favoritos e criados): só o que o card
+// usa, em vez de select('*'), para gastar menos tráfego do Supabase
+const COLUNAS_CARD_TORNEIO = 'id, nome, jogo, data, formato, banner, status, "statusClass", link, "criadorEmail"';
+
 // Limpeza preventiva total de equipes e torneios estáticos
 
 
@@ -211,10 +215,16 @@ document.addEventListener("DOMContentLoaded", () => {
       const { supabase, ensureUserProfile, imagemParaStorage } = await import('/supabaseClient.js');
       const email = (u.email || '').toLowerCase().trim();
 
-      // Imagens novas (Base64) vão para o Storage; o perfil guarda só a URL
-      if (imagemParaStorage) {
-        u.avatar = await imagemParaStorage(u.avatar, 'avatares');
-        u.banner = await imagemParaStorage(u.banner, 'banners-perfil');
+      // Imagens novas vão para o Storage; o perfil guarda só a URL. Se o envio
+      // falhar, o campo fica de fora do update (nunca grava Base64 no banco).
+      const falhasImagem = [];
+      for (const [campo, pasta] of [['avatar', 'avatares'], ['banner', 'banners-perfil']]) {
+        if (typeof u[campo] !== 'string' || !u[campo].startsWith('data:')) continue;
+        try {
+          u[campo] = await imagemParaStorage(u[campo], pasta);
+        } catch (eImg) {
+          falhasImagem.push(campo);
+        }
       }
       const userId = u.id;
 
@@ -224,7 +234,7 @@ document.addEventListener("DOMContentLoaded", () => {
           await ensureUserProfile({
             id: userId,
             email: email,
-            user_metadata: { nome: u.nome, avatar_url: u.avatar }
+            user_metadata: { nome: u.nome, avatar_url: falhasImagem.includes('avatar') ? undefined : u.avatar }
           });
         } catch (eEns) {
           if (isNicknameDuplicateError(eEns)) {
@@ -242,6 +252,7 @@ document.addEventListener("DOMContentLoaded", () => {
         plataformas: u.plataformas,
         jogosFavoritos: u.jogosFavoritos
       };
+      falhasImagem.forEach(campo => { delete payload[campo]; });
 
       let updateError = null;
       if (userId) {
@@ -270,7 +281,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return { error: upsertRes.error };
         }
       }
-      return { success: true };
+      return { success: true, falhasImagem };
     } catch (err) {
       if (isNicknameDuplicateError(err)) {
         return { error: err, isDuplicateNickname: true };
@@ -952,17 +963,30 @@ document.addEventListener("DOMContentLoaded", () => {
       const dataUrl = await compressImage(file, 200, 200, 0.6);
       if (!dataUrl) return;
 
+      // Envia ao Storage antes de mexer na tela; se falhar, nada é salvo
+      if (avatarUploadHint) avatarUploadHint.textContent = `Enviando foto: ${file.name}...`;
+      const { imagemParaStorage } = await import('/supabaseClient.js');
+      const urlAvatar = await imagemParaStorage(dataUrl, 'avatares');
+
       imgProfile.style.backgroundImage = `url('${dataUrl}')`;
       if (headerUserImg) headerUserImg.src = dataUrl;
       if (avatarPreviewImg) avatarPreviewImg.src = dataUrl;
-      if (avatarUploadHint) avatarUploadHint.textContent = `Foto salva: ${file.name}`;
 
-      user.avatar = dataUrl;
+      user.avatar = urlAvatar;
       if (window.setCachedImage && user.email) {
         window.setCachedImage(`user_avatar_${user.email}`, dataUrl);
       }
-      saveUser(user);
+      const res = await saveUser(user);
+      if (avatarUploadHint) {
+        avatarUploadHint.textContent = (res && res.error)
+          ? 'A foto foi enviada, mas o perfil não foi salvo. Tente de novo.'
+          : `Foto salva: ${file.name}`;
+      }
     } catch (err) {
+      if (avatarUploadHint) avatarUploadHint.textContent = err?.message || 'Não foi possível enviar a foto. Tente de novo.';
+    } finally {
+      if (inputAvatarUpload) inputAvatarUpload.value = '';
+      if (inputPhoto) inputPhoto.value = '';
     }
   }
 
@@ -994,6 +1018,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const dataUrl = await compressImage(file, 600, 300, 0.6);
       if (!dataUrl) return;
 
+      // Envia ao Storage antes de mexer na tela; se falhar, nada é salvo
+      if (bannerUploadHint) bannerUploadHint.textContent = `Enviando banner: ${file.name}...`;
+      const { imagemParaStorage } = await import('/supabaseClient.js');
+      const urlBanner = await imagemParaStorage(dataUrl, 'banners-perfil');
+
       if (bannerPreviewImg) {
         bannerPreviewImg.src = dataUrl;
         bannerPreviewImg.style.display = "block";
@@ -1004,11 +1033,15 @@ document.addEventListener("DOMContentLoaded", () => {
       if (bannerUploadHint) {
         bannerUploadHint.textContent = `Banner salvo: ${file.name}`;
       }
-      user.banner = dataUrl;
+      user.banner = urlBanner;
       if (window.setCachedImage && user.email) {
         window.setCachedImage(`user_banner_${user.email}`, dataUrl);
       }
-      await saveUser(user);
+      const res = await saveUser(user);
+      if (res && res.error) {
+        if (bannerUploadHint) bannerUploadHint.textContent = 'O banner foi enviado, mas o perfil não foi salvo. Tente de novo.';
+        return;
+      }
       // Um banner novo escolhido aqui substitui o animado (senão o GIF continuaria aparecendo)
       if (extrasDono && extrasDono.banner_animado) {
         await removerBannerAnimado('O banner animado foi trocado por esta imagem.');
@@ -1017,6 +1050,9 @@ document.addEventListener("DOMContentLoaded", () => {
         window.ligarBannerPerfil(bannerPreviewImg, user.banner || dataUrl, extrasDono || {});
       }
     } catch (err) {
+      if (bannerUploadHint) bannerUploadHint.textContent = err?.message || 'Não foi possível enviar o banner. Tente de novo.';
+    } finally {
+      if (inputBannerUpload) inputBannerUpload.value = '';
     }
   }
 
@@ -2148,7 +2184,7 @@ function normalizeText(str) {
       // 2. Recupere os torneios correspondentes na tabela 'torneios' (.in('id', arrayDeIdsTorneios))
       const { data: torneiosData, error: errTorneios } = await supabase
         .from('torneios')
-        .select('*')
+        .select(COLUNAS_CARD_TORNEIO)
         .in('id', arrayDeIdsTorneios);
 
       if (errTorneios) {
@@ -2226,7 +2262,7 @@ function normalizeText(str) {
         if (targetEmail) {
           const { data, error } = await supabase
             .from('torneios')
-            .select('*')
+            .select(COLUNAS_CARD_TORNEIO)
             .ilike('criadorEmail', targetEmail)
             .order('created_at', { ascending: false });
           if (!error && Array.isArray(data)) {
@@ -2241,7 +2277,7 @@ function normalizeText(str) {
         try {
           const { data: idData } = await supabase
             .from('torneios')
-            .select('*')
+            .select(COLUNAS_CARD_TORNEIO)
             .eq('criador_id', targetId)
             .order('created_at', { ascending: false });
           if (Array.isArray(idData)) {
@@ -2409,7 +2445,7 @@ async function configurarConviteEquipePerfil(targetUser) {
     const sb = await getSupabase();
     const { data: equipesLideradas, error: eqErr } = await sb
       .from('equipes')
-      .select('*')
+      .select('id, nome, tag, jogos, logo')
       .ilike('leaderEmail', loggedEmail);
 
     if (eqErr || !equipesLideradas || equipesLideradas.length === 0) return;

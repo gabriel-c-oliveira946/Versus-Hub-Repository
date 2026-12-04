@@ -80,7 +80,9 @@ export async function ensureUserProfile(user, fallbackData = {}) {
     const novoRegistro = {
       nome: nomeFinal,
       email: email,
-      avatar: user.user_metadata?.avatar_url || '/image/boneco_logo_ofc.png',
+      avatar: (user.user_metadata?.avatar_url && !String(user.user_metadata.avatar_url).startsWith('data:'))
+        ? user.user_metadata.avatar_url
+        : '/image/boneco_logo_ofc.png',
       regiao: 'Brasil',
       stats: { disputed: 0, won: 0, wins: 0, losses: 0 }
     };
@@ -233,40 +235,27 @@ function dataUrlParaBlob(dataUrl) {
   return new Blob([bytes], { type: tipo });
 }
 
+export const MSG_FALHA_IMAGEM = 'Não foi possível enviar a imagem. Verifique sua conexão e tente de novo.';
+
 /**
  * Se `valor` for uma imagem em Base64 (data:image/...), envia para o Storage e
  * devolve a URL pública. Qualquer outro valor (URL, caminho, vazio) volta igual.
- * Se o envio falhar (ex.: bucket ainda não criado), devolve o Base64 original
- * para o site continuar funcionando como antes.
+ * Se o envio falhar, LANÇA ERRO (err.code = 'vh_imagem_storage'): a imagem
+ * nunca é gravada em Base64 no banco. Quem chama mostra o erro e não salva.
  * @param {string} valor
  * @param {'avatares'|'banners-perfil'|'logos'|'banners-torneio'} pasta
  */
 export async function imagemParaStorage(valor, pasta = 'geral') {
-  if (typeof valor !== 'string' || !valor.startsWith('data:image/')) return valor;
+  if (typeof valor !== 'string' || !valor.startsWith('data:')) return valor;
   try {
-    const session = await getActiveSession();
-    const uid = session?.user?.id;
-    if (!uid) return valor;
-
-    const blob = dataUrlParaBlob(valor);
-    const ext = blob.type === 'image/png' ? 'png' : (blob.type === 'image/webp' ? 'webp' : 'jpg');
-    const aleatorio = Math.random().toString(36).slice(2, 8);
-    // Caminho: <pasta>/<id do usuário>/<arquivo> (a regra do Storage exige o id na 2ª parte)
-    const caminho = `${pasta}/${uid}/${Date.now()}-${aleatorio}.${ext}`;
-
-    const { error } = await supabase.storage
-      .from(BUCKET_IMAGENS)
-      .upload(caminho, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
-
-    if (error) {
-      console.warn('[VersusHub Imagens] Falha ao enviar para o Storage, mantendo Base64:', error?.message || error);
-      return valor;
-    }
-    const { data } = supabase.storage.from(BUCKET_IMAGENS).getPublicUrl(caminho);
-    return data?.publicUrl || valor;
+    if (!valor.startsWith('data:image/')) throw new Error('o arquivo não é uma imagem.');
+    return await enviarArquivoParaStorage(dataUrlParaBlob(valor), pasta);
   } catch (err) {
-    console.warn('[VersusHub Imagens] Erro ao enviar imagem:', err?.message || err);
-    return valor;
+    console.warn('[VersusHub Imagens] Falha ao enviar para o Storage:', err?.message || err);
+    const erro = new Error(MSG_FALHA_IMAGEM);
+    erro.code = 'vh_imagem_storage';
+    erro.causa = err;
+    throw erro;
   }
 }
 

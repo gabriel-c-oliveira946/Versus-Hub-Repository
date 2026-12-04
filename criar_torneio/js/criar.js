@@ -675,7 +675,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const id = 'custom-' + Date.now();
     const inicioIso = dataValue && horaValue ? `${dataValue}T${horaValue}` : '';
-    const bannerFinal = (await imagemParaStorage(bannerDataUrl, 'banners-torneio')) || '/images/logo_versushub.png';
+    // O banner vai para o Storage antes de criar o torneio; se o envio falhar,
+    // o torneio não é criado (o banner nunca é gravado em Base64)
+    let bannerFinal = '/images/logo_versushub.png';
+    try {
+      bannerFinal = (await imagemParaStorage(bannerDataUrl, 'banners-torneio')) || '/images/logo_versushub.png';
+    } catch (eImg) {
+      feedbackMsg.textContent = eImg.message;
+      feedbackMsg.style.color = '#ef4444';
+      if (btnNext) {
+        btnNext.removeAttribute('disabled');
+        btnNext.innerHTML = '<span>Criar Torneio</span> <i class="fa-solid fa-trophy" style="margin-left: 6px;"></i>';
+      }
+      return;
+    }
     const tipoSelecionado = tipoInscricaoSelect ? tipoInscricaoSelect.value : 'Apenas Solo (1v1)';
 
     // Objeto de dados estruturados

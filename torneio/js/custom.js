@@ -1654,7 +1654,24 @@ document.addEventListener('DOMContentLoaded', async () => {
           bannerNovo = customEditBannerDataUrl;
         }
       }
-      bannerNovo = await imagemParaStorage(bannerNovo, 'banners-torneio');
+      // O banner vai para o Storage; se o envio falhar, nada é salvo em Base64
+      try {
+        bannerNovo = await imagemParaStorage(bannerNovo, 'banners-torneio');
+      } catch (eImg) {
+        if (customEditBannerDataUrl) {
+          showToast(eImg.message, 'error');
+          if (erroBoxPrev) {
+            erroBoxPrev.textContent = eImg.message;
+            erroBoxPrev.style.display = 'block';
+          }
+          if (btnSave) {
+            btnSave.disabled = false;
+            btnSave.textContent = 'Salvar Alterações';
+          }
+          return;
+        }
+        bannerNovo = null; // banner antigo em Base64: fica como está no banco
+      }
 
       const getVal = (id, def = '') => {
         const el = document.getElementById(id);
@@ -1696,10 +1713,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         tipo_inscricao: novoTipoInscricao,
         maxIntegrantes: novoMaxIntegrantes,
         max_integrantes: novoMaxIntegrantes,
-        banner: bannerNovo,
         criadorEmail: criadorEmailFinal,
         criador_email: criadorEmailFinal
       };
+      if (bannerNovo) updatePayload.banner = bannerNovo;
 
       try {
         let { error } = await supabase

@@ -198,6 +198,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       feedbackMsg.textContent = 'Criando sua equipe...';
       feedbackMsg.style.color = '#ffffff';
 
+      // A logo vai para o Storage antes de criar a equipe; se o envio falhar,
+      // a equipe não é criada (a logo nunca é gravada em Base64)
+      let logoFinal = '/image/logo.png';
+      try {
+        logoFinal = (await imagemParaStorage(logoDataUrl, 'logos')) || '/image/logo.png';
+      } catch (eImg) {
+        feedbackMsg.textContent = eImg.message;
+        feedbackMsg.style.color = '#fecaca';
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Criar Equipe';
+        }
+        return;
+      }
+      const avatarLider = loggedUser?.avatar && !String(loggedUser.avatar).startsWith('data:')
+        ? loggedUser.avatar
+        : '/image/boneco_logo_ofc.png';
+
       const novaEquipe = {
         id,
         nome: nomeEquipe.value.trim(),
@@ -207,11 +225,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         regiao: regiaoEquipe.value.trim(),
         limite: limiteMembros.value,
         sobre: sobreEquipe.value.trim() || 'Nenhuma descrição informada.',
-        logo: (await imagemParaStorage(logoDataUrl, 'logos')) || '/image/logo.png',
+        logo: logoFinal,
 
         // Atrelado ao usuário logado (líder)
         leaderName: loggedUser?.nome || 'Líder',
-        leaderAvatar: loggedUser?.avatar || '/image/boneco_logo_ofc.png',
+        leaderAvatar: avatarLider,
         leaderEmail: loggedUser?.email || '',
 
         torneiosGanhos: [],
