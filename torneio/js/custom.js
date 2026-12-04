@@ -1243,6 +1243,66 @@ document.addEventListener('DOMContentLoaded', async () => {
       btnIrGerenciarChave.style.display = 'none';
     }
 
+    // ==========================================================================
+    // EXPORTAR CHAVE EM PNG (Pro e Pro+): só o organizador vê o botão.
+    // No plano Grátis o botão aparece com cadeado e leva à página de planos.
+    // A imagem é desenhada com as partidas já carregadas (sem consulta nova).
+    // ==========================================================================
+    async function configurarExportarChave() {
+      const acoes = document.getElementById('bracketHeaderActions');
+      if (!acoes || !isCriador || document.getElementById('btnExportarChave')) return;
+
+      let plano = 'gratis';
+      try {
+        const info = await infoPlanoDoUsuario({ email: loggedUser?.email || torneio.criadorEmail, id: loggedUser?.id });
+        plano = info?.plano || 'gratis';
+      } catch (err) {
+        console.warn('[VersusHub] Plano do organizador indisponível:', err?.message || err);
+      }
+      if (document.getElementById('btnExportarChave')) return;
+
+      if (plano === 'pro' || plano === 'pro_plus') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'btnExportarChave';
+        btn.className = 'btn-gerenciar-chave-link vh-btn-exportar-chave';
+        const rotulo = '<i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Exportar chave';
+        btn.innerHTML = rotulo;
+        btn.title = 'Baixar a chave atual em PNG';
+        btn.addEventListener('click', async () => {
+          if (btn.disabled) return;
+          btn.disabled = true;
+          btn.setAttribute('aria-busy', 'true');
+          btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Gerando...';
+          try {
+            if (!bracketInicializado) await carregarERenderizarChaveamento();
+            const { gerarPngChave, nomeArquivoChave, baixarBlob } = await import('/torneio/js/exportar-chave.js');
+            const blob = await gerarPngChave(bracketPartidas, { nomeTorneio: torneio.nome, jogo: torneio.jogo });
+            baixarBlob(blob, nomeArquivoChave(torneio.nome));
+            showBracketToast('Chave exportada em PNG.', 'success');
+          } catch (err) {
+            console.warn('[VersusHub] Falha ao exportar a chave:', err);
+            showBracketToast(err?.message || 'Não foi possível exportar a chave.', 'error');
+          } finally {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            btn.innerHTML = rotulo;
+          }
+        });
+        acoes.appendChild(btn);
+      } else {
+        const link = document.createElement('a');
+        link.id = 'btnExportarChave';
+        link.href = '/planos/planos.html';
+        link.className = 'btn-gerenciar-chave-link vh-btn-exportar-chave vh-btn-exportar-bloqueado';
+        link.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i> Exportar chave <span class="vh-tag-pro-exportar">Pro</span>';
+        link.title = 'Disponível nos planos Pro e Pro+';
+        link.setAttribute('aria-label', 'Exportar chave: disponível nos planos Pro e Pro+. Ver planos');
+        acoes.appendChild(link);
+      }
+    }
+    configurarExportarChave();
+
     const recarregarInscricoesETorneio = () => {
       if (torneio && torneio.id) {
         carregarParticipantesConfirmados(torneio.id, null, torneio);

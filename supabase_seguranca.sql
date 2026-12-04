@@ -33,6 +33,8 @@
 --  16. Imagens só no Storage: recusa Base64 (data:) novo em avatar/banner de
 --      usuários, logo/leaderAvatar de equipes e banner de torneios.
 --  17. Enquadramento do banner do perfil (banner_posicao, de 0 a 100%).
+--  18. View vw_torneios_destaque (Home): torneios com plano e cor do nome do
+--      organizador, para mostrar Pro+ e Pro primeiro.
 --  19. Anúncios (simulado): "Aceito anúncios" no perfil e nos torneios e a
 --      tabela de campanhas, com regras de acesso e sorteio de uma campanha.
 -- ==============================================================================
@@ -1400,6 +1402,43 @@ CREATE TRIGGER vh_recusar_imagem_base64
 -- ------------------------------------------------------------------------------
 ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS banner_posicao SMALLINT DEFAULT 50
     CONSTRAINT usuarios_banner_posicao_check CHECK (banner_posicao BETWEEN 0 AND 100);
+
+-- ------------------------------------------------------------------------------
+-- 18. TORNEIOS EM DESTAQUE (HOME)
+--     Mesma view de supabase_schema.sql (seção 5.1). Junta o organizador pelo
+--     e-mail sem diferenciar maiúsculas nem espaços. O índice deixa essa
+--     junção rápida.
+-- ------------------------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_usuarios_email_normalizado ON public.usuarios (lower(trim(email)));
+
+CREATE OR REPLACE VIEW public.vw_torneios_destaque
+WITH (security_invoker = on) AS
+SELECT
+    t.id,
+    t.nome,
+    t.jogo,
+    t.status,
+    t."statusClass",
+    t.data,
+    t.banner,
+    t."criadorEmail",
+    t.categoria,
+    t.plataforma,
+    t.created_at,
+    org.nome AS organizador_nome,
+    COALESCE(org.plano, 'gratis') AS plano,
+    CASE WHEN org.plano IN ('pro', 'pro_plus') THEN org.cor_nome END AS cor_nome,
+    CASE org.plano WHEN 'pro_plus' THEN 0 WHEN 'pro' THEN 1 ELSE 2 END AS ordem_plano
+FROM public.torneios t
+LEFT JOIN LATERAL (
+    SELECT u.nome, u.plano, u.cor_nome
+    FROM public.usuarios u
+    WHERE lower(trim(u.email)) = lower(trim(t."criadorEmail"))
+    ORDER BY u.created_at
+    LIMIT 1
+) org ON true;
+
+GRANT SELECT ON public.vw_torneios_destaque TO anon, authenticated;
 
 -- ------------------------------------------------------------------------------
 -- 19. ANÚNCIOS (simulado)

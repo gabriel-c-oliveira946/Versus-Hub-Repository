@@ -244,6 +244,44 @@ FROM public.usuarios;
 GRANT SELECT ON public.usuarios_publicos TO anon, authenticated;
 
 -- ------------------------------------------------------------------------------
+-- 5.1 VIEW DOS TORNEIOS EM DESTAQUE (HOME)
+--     Campos do card + plano, cor do nome e nome do organizador, numa consulta
+--     só. ordem_plano: 0 = Pro+, 1 = Pro, 2 = Grátis (a Home ordena por ela e
+--     depois pelo mais recente). A cor só vem para Pro e Pro+.
+--     security_invoker: a view respeita as regras (RLS) de quem consulta.
+-- ------------------------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_usuarios_email_normalizado ON public.usuarios (lower(trim(email)));
+
+CREATE OR REPLACE VIEW public.vw_torneios_destaque
+WITH (security_invoker = on) AS
+SELECT
+    t.id,
+    t.nome,
+    t.jogo,
+    t.status,
+    t."statusClass",
+    t.data,
+    t.banner,
+    t."criadorEmail",
+    t.categoria,
+    t.plataforma,
+    t.created_at,
+    org.nome AS organizador_nome,
+    COALESCE(org.plano, 'gratis') AS plano,
+    CASE WHEN org.plano IN ('pro', 'pro_plus') THEN org.cor_nome END AS cor_nome,
+    CASE org.plano WHEN 'pro_plus' THEN 0 WHEN 'pro' THEN 1 ELSE 2 END AS ordem_plano
+FROM public.torneios t
+LEFT JOIN LATERAL (
+    SELECT u.nome, u.plano, u.cor_nome
+    FROM public.usuarios u
+    WHERE lower(trim(u.email)) = lower(trim(t."criadorEmail"))
+    ORDER BY u.created_at
+    LIMIT 1
+) org ON true;
+
+GRANT SELECT ON public.vw_torneios_destaque TO anon, authenticated;
+
+-- ------------------------------------------------------------------------------
 -- 6. VIEWS OTIMIZADAS PARA O RANKING (CÁLCULO DIRETO NO BANCO DE DADOS)
 -- ------------------------------------------------------------------------------
 
