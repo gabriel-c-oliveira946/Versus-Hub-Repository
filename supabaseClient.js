@@ -472,11 +472,28 @@ export async function planoDoUsuario(chaves = {}) {
 }
 
 const _extrasCache = new Map();
-const EXTRAS_PADRAO = { plano: 'gratis', cor_nome: null, banner_animado: null, disponivel: false };
+const EXTRAS_PADRAO = { plano: 'gratis', cor_nome: null, banner_animado: null, banner_posicao: 50, disponivel: false, posicao_disponivel: false };
 
 /**
- * Plano, cor do nome e banner animado de UM usuário (página do perfil).
- * Lê só essas 3 colunas. Se o banco ainda não tiver cor_nome/banner_animado,
+ * Posição vertical do banner do perfil (0 = topo, 100 = base). Qualquer valor
+ * inválido ou vazio vira 50 (centro), o mesmo padrão da coluna no banco.
+ */
+export function normalizarPosicaoBanner(valor) {
+  if (valor === null || valor === undefined || valor === '') return 50;
+  const n = Math.round(Number(valor));
+  if (!Number.isFinite(n)) return 50;
+  return Math.min(100, Math.max(0, n));
+}
+
+/** Aplica o enquadramento (object-position) num <img> de banner. */
+export function aplicarPosicaoBanner(img, valor) {
+  if (!img) return;
+  img.style.objectPosition = `center ${normalizarPosicaoBanner(valor)}%`;
+}
+
+/**
+ * Plano, cor do nome, banner animado e enquadramento do banner de UM usuário
+ * (página do perfil). Lê só essas 4 colunas. Se o banco ainda não tiver cor_nome/banner_animado,
  * lê só o plano e marca disponivel: false. A cor só vale fora do Grátis.
  */
 export function carregarExtrasPlano({ id = '', email = '' } = {}, forcar = false) {
@@ -485,7 +502,9 @@ export function carregarExtrasPlano({ id = '', email = '' } = {}, forcar = false
   if (!chave) return Promise.resolve({ ...EXTRAS_PADRAO });
   if (!forcar && _extrasCache.has(chave)) return _extrasCache.get(chave);
   const promessa = (async () => {
-    for (const colunas of ['plano, cor_nome, banner_animado', 'plano']) {
+    // Tenta com as colunas mais novas primeiro; se o SQL ainda não rodou, cai
+    // para as anteriores sem quebrar a página
+    for (const colunas of ['plano, cor_nome, banner_animado, banner_posicao', 'plano, cor_nome, banner_animado', 'plano']) {
       try {
         let consulta = supabase.from('usuarios').select(colunas);
         consulta = emailLimpo ? consulta.eq('email', emailLimpo) : consulta.eq('id', id);
@@ -496,7 +515,9 @@ export function carregarExtrasPlano({ id = '', email = '' } = {}, forcar = false
           plano: info.plano,
           cor_nome: info.cor,
           banner_animado: data?.banner_animado || null,
-          disponivel: colunas !== 'plano'
+          banner_posicao: normalizarPosicaoBanner(data?.banner_posicao),
+          disponivel: colunas !== 'plano',
+          posicao_disponivel: colunas.includes('banner_posicao')
         };
       } catch (err) {
         console.warn('[VersusHub Planos] Não foi possível ler os extras do plano:', err?.message || err);
@@ -534,6 +555,9 @@ export function ligarBannerPerfil(img, bannerEstatico, extras = {}) {
     const dados = img._vhBanner || {};
     const url = bannerParaExibir(dados.bannerEstatico, dados.extras || {});
     if (url && img.getAttribute('src') !== url) img.src = url;
+    // Mesmo enquadramento no banner estático e no animado. Durante o ajuste
+    // no Editar Perfil, a prévia ao vivo manda (não é sobrescrita aqui).
+    if (!img._vhAjustando) aplicarPosicaoBanner(img, (dados.extras || {}).banner_posicao);
   };
   atualizar();
   if (_menosMovimento && !img._vhBannerOuvindo) {
@@ -622,6 +646,8 @@ if (typeof window !== 'undefined') {
   window.carregarExtrasPlano = carregarExtrasPlano;
   window.CORES_NOME_VH = CORES_NOME;
   window.ligarBannerPerfil = ligarBannerPerfil;
+  window.normalizarPosicaoBanner = normalizarPosicaoBanner;
+  window.aplicarPosicaoBanner = aplicarPosicaoBanner;
 }
 
 /**

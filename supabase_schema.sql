@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS public.usuarios (
     plano_desde TIMESTAMPTZ,
     cor_nome TEXT,
     banner_animado TEXT,
+    banner_posicao SMALLINT DEFAULT 50 CONSTRAINT usuarios_banner_posicao_check CHECK (banner_posicao BETWEEN 0 AND 100),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -162,6 +163,8 @@ ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS plano_desde TIMES
 -- cor do nome (Pro e Pro+) e banner animado do perfil (só Pro+, URL do Storage).
 ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS cor_nome TEXT;
 ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS banner_animado TEXT;
+ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS banner_posicao SMALLINT DEFAULT 50
+    CONSTRAINT usuarios_banner_posicao_check CHECK (banner_posicao BETWEEN 0 AND 100);
 
 ALTER TABLE IF EXISTS public.equipes ADD COLUMN IF NOT EXISTS "leaderId" UUID;
 ALTER TABLE IF EXISTS public.membros_equipe ADD COLUMN IF NOT EXISTS user_id UUID;
@@ -203,7 +206,8 @@ SELECT
     conquistas,
     created_at,
     plano,
-    cor_nome
+    cor_nome,
+    banner_posicao
 FROM public.usuarios;
 
 GRANT SELECT ON public.usuarios_publicos TO anon, authenticated;

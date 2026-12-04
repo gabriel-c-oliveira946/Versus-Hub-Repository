@@ -378,6 +378,7 @@ document.addEventListener("DOMContentLoaded", () => {
     nomeDonoExibido = nome;
     renderizarCorNome();
     renderizarBannerAnimado();
+    renderizarAjusteBanner();
   }
 
   function renderizarCorNome() {
@@ -449,6 +450,191 @@ document.addEventListener("DOMContentLoaded", () => {
     // Plano caiu, mas o GIF continua guardado (volta a aparecer no Pro+)
     if (guardado) guardado.hidden = !(extrasDono.banner_animado && !liberado);
   }
+
+  // ---------------------------------------------------------------
+  // ENQUADRAMENTO DO BANNER (todos os planos)
+  // A pessoa arrasta a prévia na vertical (mouse ou toque) ou usa o slider;
+  // a prévia muda ao vivo. "Salvar" grava banner_posicao; "Cancelar" volta.
+  // ---------------------------------------------------------------
+  const ajusteBanner = { ativo: false, valorInicial: 50, valor: 50, arrastando: false, yInicio: 0, valorNoInicio: 50 };
+
+  function elsAjusteBanner() {
+    return {
+      btn: document.getElementById('btnAjustarBanner'),
+      controles: document.getElementById('bannerAjusteControles'),
+      slider: document.getElementById('bannerPosicaoSlider'),
+      valorEl: document.getElementById('bannerPosicaoValor'),
+      status: document.getElementById('bannerAjusteStatus'),
+      box: document.getElementById('bannerPreviewBox'),
+      img: document.getElementById('bannerPreviewImg'),
+      salvar: document.getElementById('btnSalvarEnquadramento'),
+      cancelar: document.getElementById('btnCancelarEnquadramento')
+    };
+  }
+
+  function normalizarPosicao(v) {
+    if (typeof window.normalizarPosicaoBanner === 'function') return window.normalizarPosicaoBanner(v);
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50;
+  }
+
+  function descreverPosicao(v) {
+    if (v === 50) return '50% (centro)';
+    if (v <= 10) return `${v}% (topo)`;
+    if (v >= 90) return `${v}% (base)`;
+    return `${v}%`;
+  }
+
+  function temBannerNaPrevia() {
+    const { img } = elsAjusteBanner();
+    return Boolean(img && img.getAttribute('src') && img.style.display !== 'none');
+  }
+
+  // Quantos pixels da imagem ficam escondidos na vertical (o quanto dá para mover)
+  function excessoVerticalBanner() {
+    const { img, box } = elsAjusteBanner();
+    if (!img || !box || !img.naturalWidth || !img.naturalHeight) return 0;
+    const w = box.clientWidth, h = box.clientHeight;
+    const escala = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    return img.naturalHeight * escala - h;
+  }
+
+  function mostrarPosicaoBanner(valor) {
+    const e = elsAjusteBanner();
+    const v = normalizarPosicao(valor);
+    ajusteBanner.valor = v;
+    if (e.img) e.img.style.objectPosition = `center ${v}%`;
+    if (e.slider) {
+      e.slider.value = String(v);
+      e.slider.setAttribute('aria-valuetext', descreverPosicao(v));
+    }
+    if (e.valorEl) e.valorEl.textContent = `${v}%`;
+  }
+
+  function renderizarAjusteBanner() {
+    const e = elsAjusteBanner();
+    if (!e.btn || ajusteBanner.ativo) return;
+    const pronto = Boolean(extrasDono && extrasDono.posicao_disponivel);
+    const temBanner = temBannerNaPrevia();
+    e.btn.disabled = !(pronto && temBanner);
+    if (!extrasDono || !e.status || e.status.classList.contains('ok')) return;
+    if (!pronto) textoStatus(e.status, 'O ajuste de enquadramento fica disponível depois da atualização do banco de dados.');
+    else if (!temBanner) textoStatus(e.status, 'Escolha um banner para ajustar o enquadramento.');
+    else textoStatus(e.status, '');
+  }
+
+  function abrirAjusteBanner() {
+    const e = elsAjusteBanner();
+    if (!e.controles || !e.img || !temBannerNaPrevia()) return;
+    ajusteBanner.ativo = true;
+    ajusteBanner.valorInicial = normalizarPosicao(extrasDono?.banner_posicao);
+    e.img._vhAjustando = true; // ligarBannerPerfil não sobrescreve a prévia ao vivo
+    e.controles.hidden = false;
+    e.btn.hidden = true;
+    e.btn.setAttribute('aria-expanded', 'true');
+    if (e.box) e.box.classList.add('ajustando');
+    mostrarPosicaoBanner(ajusteBanner.valorInicial);
+    textoStatus(e.status, excessoVerticalBanner() < 2
+      ? 'Esta imagem já cabe inteira na altura do banner, então o ajuste vertical quase não muda nada.'
+      : '');
+    if (e.slider) e.slider.focus();
+  }
+
+  function fecharAjusteBanner() {
+    const e = elsAjusteBanner();
+    ajusteBanner.ativo = false;
+    ajusteBanner.arrastando = false;
+    if (e.img) e.img._vhAjustando = false;
+    if (e.controles) e.controles.hidden = true;
+    if (e.box) e.box.classList.remove('ajustando', 'arrastando');
+    if (e.btn) {
+      e.btn.hidden = false;
+      e.btn.setAttribute('aria-expanded', 'false');
+      e.btn.focus();
+    }
+    renderizarAjusteBanner();
+  }
+
+  function cancelarAjusteBanner() {
+    if (!ajusteBanner.ativo) return;
+    mostrarPosicaoBanner(ajusteBanner.valorInicial);
+    const { status } = elsAjusteBanner();
+    textoStatus(status, '');
+    fecharAjusteBanner();
+  }
+
+  async function salvarAjusteBanner() {
+    const e = elsAjusteBanner();
+    if (!ajusteBanner.ativo) return;
+    const valor = ajusteBanner.valor;
+    if (e.salvar) e.salvar.disabled = true;
+    if (e.cancelar) e.cancelar.disabled = true;
+    textoStatus(e.status, 'Salvando o enquadramento...');
+    try {
+      const { supabase } = await import('/supabaseClient.js');
+      const { error } = await filtroDoDono(supabase.from('usuarios').update({ banner_posicao: valor }));
+      if (error) throw error;
+      if (extrasDono) extrasDono.banner_posicao = valor; // mesmo objeto do cache de extras
+      if (e.img && e.img._vhBanner && e.img._vhBanner.extras) e.img._vhBanner.extras.banner_posicao = valor;
+      fecharAjusteBanner();
+      textoStatus(e.status, 'Enquadramento salvo. Ele vale para o banner estático e para o animado.', 'ok');
+    } catch (err) {
+      console.warn('[VersusHub Perfil] Erro ao salvar o enquadramento:', err?.message || err);
+      textoStatus(e.status, `Não foi possível salvar: ${err?.message || 'tente de novo.'}`, 'erro');
+    } finally {
+      if (e.salvar) e.salvar.disabled = false;
+      if (e.cancelar) e.cancelar.disabled = false;
+    }
+  }
+
+  (function ligarAjusteBanner() {
+    const e = elsAjusteBanner();
+    if (!e.btn || !e.box || !e.slider) return;
+
+    e.btn.addEventListener('click', abrirAjusteBanner);
+    e.salvar?.addEventListener('click', salvarAjusteBanner);
+    e.cancelar?.addEventListener('click', cancelarAjusteBanner);
+    e.slider.addEventListener('input', () => {
+      if (ajusteBanner.ativo) mostrarPosicaoBanner(e.slider.value);
+    });
+
+    // Esc cancela o ajuste (no slider, nos botões ou com o foco na prévia)
+    document.getElementById('bannerAjusteBloco')?.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && ajusteBanner.ativo) {
+        ev.preventDefault();
+        cancelarAjusteBanner();
+      }
+    });
+
+    // Arrastar na vertical: mouse e toque (Pointer Events)
+    e.box.addEventListener('pointerdown', (ev) => {
+      if (!ajusteBanner.ativo) return;
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      ajusteBanner.arrastando = true;
+      ajusteBanner.yInicio = ev.clientY;
+      ajusteBanner.valorNoInicio = ajusteBanner.valor;
+      try { e.box.setPointerCapture(ev.pointerId); } catch (err) {}
+      e.box.classList.add('arrastando');
+      ev.preventDefault();
+    });
+    e.box.addEventListener('pointermove', (ev) => {
+      if (!ajusteBanner.ativo || !ajusteBanner.arrastando) return;
+      const dy = ev.clientY - ajusteBanner.yInicio;
+      const excesso = excessoVerticalBanner();
+      const base = excesso > 1 ? excesso : (e.box.clientHeight || 1);
+      // Puxar a imagem para baixo mostra mais do topo (porcentagem menor)
+      mostrarPosicaoBanner(ajusteBanner.valorNoInicio - (dy / base) * 100);
+    });
+    const soltar = (ev) => {
+      if (!ajusteBanner.arrastando) return;
+      ajusteBanner.arrastando = false;
+      e.box.classList.remove('arrastando');
+      try { e.box.releasePointerCapture(ev.pointerId); } catch (err) {}
+    };
+    e.box.addEventListener('pointerup', soltar);
+    e.box.addEventListener('pointercancel', soltar);
+    e.box.addEventListener('lostpointercapture', soltar);
+  })();
 
   async function enviarBannerAnimado(arquivo) {
     const status = document.getElementById('bannerAnimadoStatus');
@@ -1049,6 +1235,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (bannerPreviewImg && typeof window.ligarBannerPerfil === 'function') {
         window.ligarBannerPerfil(bannerPreviewImg, user.banner || dataUrl, extrasDono || {});
       }
+      renderizarAjusteBanner();
     } catch (err) {
       if (bannerUploadHint) bannerUploadHint.textContent = err?.message || 'Não foi possível enviar o banner. Tente de novo.';
     } finally {

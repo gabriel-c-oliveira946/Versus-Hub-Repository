@@ -2248,3 +2248,190 @@ label {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   BANNER DO PERFIL: proporção 2:1 e ajuste de enquadramento (todos os planos)
+   ========================================================================== */
+.banner-preview-box {
+  position: relative;
+  height: auto;
+  max-height: none;
+  aspect-ratio: 2 / 1;
+}
+
+.banner-preview-box img,
+.banner-preview-box .banner-placeholder-box {
+  position: absolute;
+  inset: 0;
+}
+
+.banner-preview-box img {
+  object-position: center 50%;
+}
+
+/* Modo de ajuste: a prévia vira a área de arrastar */
+.banner-preview-box.ajustando {
+  cursor: grab;
+  touch-action: none; /* no celular o arraste não rola a página */
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 2px dashed #ff3b30;
+  outline-offset: 2px;
+}
+
+.banner-preview-box.ajustando.arrastando {
+  cursor: grabbing;
+}
+
+.banner-preview-box.ajustando img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.banner-preview-box.ajustando::after {
+  content: "Arraste para cima ou para baixo";
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(11, 11, 13, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.banner-ajuste {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.banner-ajuste-controles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background: #141419;
+  border: 1px solid #2a2a38;
+  border-radius: 12px;
+}
+
+.banner-ajuste-controles[hidden] {
+  display: none;
+}
+
+.banner-ajuste-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e5e7eb;
+}
+
+.banner-ajuste-label span {
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+}
+
+.banner-ajuste-slider {
+  width: 100%;
+  accent-color: #d41111;
+  cursor: pointer;
+  margin: 4px 0;
+}
+
+.banner-ajuste-dica {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #9ca3af;
+  margin: 0;
+}
+
+.banner-ajuste-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.banner-ajuste-salvar,
+.banner-ajuste-cancelar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.banner-ajuste-salvar {
+  background: #d41111;
+  border: 1px solid #d41111;
+  color: #ffffff;
+}
+
+.banner-ajuste-salvar:hover:not(:disabled) {
+  background: #b30e0e;
+}
+
+.banner-ajuste-cancelar {
+  background: transparent;
+  border: 1px solid #3b3b4f;
+  color: #e5e7eb;
+}
+
+.banner-ajuste-cancelar:hover:not(:disabled) {
+  border-color: #6b7280;
+  color: #ffffff;
+}
+
+.banner-ajuste-salvar:disabled,
+.banner-ajuste-cancelar:disabled,
+#btnAjustarBanner:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Foco sempre visível no controle de ajuste */
+.banner-ajuste-slider:focus-visible,
+.banner-ajuste-salvar:focus-visible,
+.banner-ajuste-cancelar:focus-visible,
+#btnAjustarBanner:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgba(212, 17, 17, 0.55);
+}
+
+@media (max-width: 768px) {
+  .banner-preview-box {
+    min-height: 160px;
+  }
+
+  .banner-ajuste-salvar,
+  .banner-ajuste-cancelar {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-ajuste-salvar,
+  .banner-ajuste-cancelar,
+  #btnAjustarBanner {
+    transition: none;
+  }
+}
+
+#btnAjustarBanner[hidden] {
+  display: none;
+}

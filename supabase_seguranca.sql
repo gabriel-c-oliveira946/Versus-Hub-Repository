@@ -32,6 +32,7 @@
 --      e nome com no máximo 20 caracteres (só nomes novos ou editados).
 --  16. Imagens só no Storage: recusa Base64 (data:) novo em avatar/banner de
 --      usuários, logo/leaderAvatar de equipes e banner de torneios.
+--  17. Enquadramento do banner do perfil (banner_posicao, de 0 a 100%).
 -- ==============================================================================
 
 -- ------------------------------------------------------------------------------
@@ -1387,6 +1388,16 @@ DROP TRIGGER IF EXISTS vh_recusar_imagem_base64 ON public.torneios;
 CREATE TRIGGER vh_recusar_imagem_base64
     BEFORE INSERT OR UPDATE ON public.torneios
     FOR EACH ROW EXECUTE FUNCTION public.vh_recusar_imagem_base64('banner');
+
+-- ------------------------------------------------------------------------------
+-- 17. ENQUADRAMENTO DO BANNER DO PERFIL
+--     banner_posicao: posição vertical do banner (object-position: center N%),
+--     de 0 (topo) a 100 (base). Vale para todos os planos e para o banner
+--     estático e o animado. A view usuarios_publicos (supabase_schema.sql)
+--     também expõe a coluna.
+-- ------------------------------------------------------------------------------
+ALTER TABLE IF EXISTS public.usuarios ADD COLUMN IF NOT EXISTS banner_posicao SMALLINT DEFAULT 50
+    CONSTRAINT usuarios_banner_posicao_check CHECK (banner_posicao BETWEEN 0 AND 100);
 
 -- Avisa a API do Supabase para enxergar as colunas novas na hora
 NOTIFY pgrst, 'reload schema';

@@ -415,11 +415,11 @@
         
         <div class="section">
           <div class="file-upload-card file-upload-card-banner">
-            <div class="banner-preview-box">
+            <div class="banner-preview-box" id="bannerPreviewBox">
               <img id="bannerPreviewImg" src="" alt="Prévia da Capa" style="display: none;" referrerpolicy="no-referrer">
               <div id="bannerPlaceholder" class="banner-placeholder-box">
                 <i class="fa-regular fa-image"></i>
-                <span>Nenhum banner selecionado (Recomendado: 1200x300)</span>
+                <span>Nenhum banner selecionado (Recomendado: 1200x600)</span>
               </div>
             </div>
             <div class="file-upload-info" style="width: 100%;">
@@ -428,7 +428,29 @@
               <button type="button" class="btn-file-select" id="btnChooseBanner">
                 <i class="fa-solid fa-cloud-arrow-up"></i> Selecionar Imagem de Banner
               </button>
-              <span class="file-name-hint" id="bannerUploadHint">Selecione uma imagem para a capa do seu perfil (Recomendado: 1200x300).</span>
+              <span class="file-name-hint" id="bannerUploadHint">Selecione uma imagem para a capa do seu perfil (Recomendado: 1200x600).</span>
+            </div>
+
+            <!-- ENQUADRAMENTO DO BANNER (todos os planos) -->
+            <div class="banner-ajuste btn-owner-only" id="bannerAjusteBloco">
+              <button type="button" class="btn-file-select" id="btnAjustarBanner" aria-controls="bannerAjusteControles" aria-expanded="false" disabled>
+                <i class="fa-solid fa-up-down" aria-hidden="true"></i> Ajustar enquadramento
+              </button>
+              <div class="banner-ajuste-controles" id="bannerAjusteControles" hidden>
+                <label class="banner-ajuste-label" for="bannerPosicaoSlider">
+                  Posição vertical <span id="bannerPosicaoValor">50%</span>
+                </label>
+                <input type="range" id="bannerPosicaoSlider" class="banner-ajuste-slider" min="0" max="100" step="1" value="50"
+                       aria-describedby="bannerAjusteDica" aria-valuetext="50% (centro)">
+                <p class="banner-ajuste-dica" id="bannerAjusteDica">Arraste a imagem acima para cima ou para baixo, ou use este controle (as setas do teclado também funcionam). 0% mostra o topo da imagem e 100%, a base.</p>
+                <div class="banner-ajuste-acoes">
+                  <button type="button" class="banner-ajuste-salvar" id="btnSalvarEnquadramento">
+                    <i class="fa-solid fa-check" aria-hidden="true"></i> Salvar
+                  </button>
+                  <button type="button" class="banner-ajuste-cancelar" id="btnCancelarEnquadramento">Cancelar</button>
+                </div>
+              </div>
+              <p class="extra-plano-status" id="bannerAjusteStatus" role="status" aria-live="polite"></p>
             </div>
           </div>
 
