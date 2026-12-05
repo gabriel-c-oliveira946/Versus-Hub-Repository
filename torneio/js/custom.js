@@ -951,23 +951,6 @@ document.addEventListener('DOMContentLoaded', async () => {
               } catch (eP) {}
             }
 
-            // Fallback para variações de tabelas mencionadas no schema
-            try {
-              await supabase
-                .from('inscricoes_torneio')
-                .delete()
-                .eq('torneio_id', String(torneio.id))
-                .eq('user_email', user.email);
-            } catch (e1) {}
-
-            try {
-              await supabase
-                .from('participantes')
-                .delete()
-                .eq('torneio_id', String(torneio.id))
-                .eq('user_email', user.email);
-            } catch (e2) {}
-
             // Atualiza cache local
             try {
               const allLocal = JSON.parse(obterItemComFallback('vh_inscricoes', '[]'));

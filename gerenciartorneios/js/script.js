@@ -1304,244 +1304,158 @@ document.addEventListener('DOMContentLoaded', async () => {
     carregarSolicitacoesTorneio(torneio, overlay);
   }
 
-  async function carregarSolicitacoesTorneio(torneio, modalOverlay) {
-    const container = modalOverlay.querySelector('#listaSolicitacoesInscricao');
-    if (!container) return;
+  // Colunas que existem em public.inscricoes
+  const COLUNAS_INSCRICAO_PENDENTE = 'id, torneio_id, user_email, tipo, id_participante, equipe_nome, lineup, status, created_at';
+  const FOTO_JOGADOR_PADRAO = '/image/boneco_logo_ofc.png';
+  const LOGO_EQUIPE_PADRAO = '/image/logo.png';
 
-    try {
-      let pendentes = [];
-      try {
-        const { data, error } = await supabase
-          .from('inscricoes')
-          .select('id, torneio_id, id_participante, tipo, status, user_email, nome_participante, foto_participante, lineup, created_at')
-          .eq('torneio_id', String(torneio.id))
-          .eq('status', 'Pendente');
+  /** Só aceita imagem do próprio site ou http(s); qualquer outra coisa vira a imagem padrão. */
+  function urlImagemSegura(url, padrao) {
+    const s = String(url || '').trim();
+    if (/^\/(?!\/)/.test(s) || /^https?:\/\//i.test(s)) return s;
+    return padrao;
+  }
 
-        if (!error && Array.isArray(data)) {
-          pendentes = data;
-        } else if (error) {
-          console.warn('Aviso ao carregar inscrições pendentes do Supabase:', error);
-        }
-      } catch (errDb) {
-        console.warn('Aviso ao carregar inscrições pendentes do Supabase:', errDb);
+  /** A escalação gravada na inscrição: lista de { email, nome }. */
+  function lineupDaInscricao(insc) {
+    let lista = insc?.lineup;
+    if (typeof lista === 'string') {
+      try { lista = JSON.parse(lista); } catch (e) { lista = []; }
+    }
+    if (!Array.isArray(lista)) return [];
+    return lista
+      .map(m => (typeof m === 'string' ? { email: m } : (m || {})))
+      .map(m => ({ email: String(m.email || '').trim(), nome: String(m.nome || '').trim() }))
+      .filter(m => m.email || m.nome);
+  }
+
+  function emailDaInscricaoIndividual(insc) {
+    const email = String(insc.user_email || '').trim();
+    if (email) return email;
+    const idPart = String(insc.id_participante || '').trim();
+    return idPart.includes('@') ? idPart : '';
+  }
+
+  /**
+   * Busca, em duas consultas no total, os dados de quem pediu inscrição:
+   * jogadores (inscrição individual e escalação das equipes) em `usuarios` e
+   * equipes em `equipes`. Se uma delas falhar, a lista continua com o nome da
+   * equipe gravado na inscrição ou o e-mail, para o organizador ainda poder responder.
+   */
+  async function buscarDadosParticipantes(pendentes) {
+    const emails = new Set();
+    const idsEquipe = new Set();
+
+    pendentes.forEach(insc => {
+      if (String(insc.tipo || '').toLowerCase() === 'equipe') {
+        if (insc.id_participante) idsEquipe.add(String(insc.id_participante));
+        lineupDaInscricao(insc).forEach(m => { if (m.email) emails.add(m.email); });
+      } else {
+        const email = emailDaInscricaoIndividual(insc);
+        if (email) emails.add(email);
       }
+    });
 
-      if (pendentes.length === 0) {
-        container.innerHTML = `
-          <div style="text-align: center; padding: 40px 16px; background: #181824; border-radius: 12px; border: 1px dashed #2b2b3d;">
-            <i class="fa-solid fa-clipboard-check" style="font-size: 38px; color: #34d399; margin-bottom: 12px; display: block;"></i>
-            <strong style="color: #ffffff; font-size: 15px; display: block;">Nenhuma solicitação pendente</strong>
-            <p style="font-size: 13px; color: #9ca3af; margin: 6px 0 0 0;">
-              Todas as inscrições para este torneio foram respondidas ou ainda não há novos pedidos.
-            </p>
-          </div>
-        `;
-        return;
-      }
+    // Consulta com o e-mail como foi gravado e em minúsculas
+    const listaEmails = Array.from(new Set(Array.from(emails).flatMap(e => [e, e.toLowerCase()])));
+    const listaEquipes = Array.from(idsEquipe);
 
-      // Busca dados detalhados de cada participante pendente
-      const promessas = pendentes.map(async (insc) => {
-        const tipo = (insc.tipo || 'individual').toLowerCase();
-        const idPart = insc.id_participante || insc.user_email;
+    const [resUsuarios, resEquipes] = await Promise.all([
+      listaEmails.length
+        ? supabase.from('usuarios').select('id, nome, email, avatar').in('email', listaEmails)
+        : Promise.resolve({ data: [], error: null }),
+      listaEquipes.length
+        ? supabase.from('equipes').select('id, nome, tag, logo, leaderName, leaderEmail').in('id', listaEquipes)
+        : Promise.resolve({ data: [], error: null })
+    ]);
 
-        let nome = idPart;
-        let foto = '/image/boneco_logo_ofc.png';
-        let sub = insc.user_email || 'Solicitante';
-        let lineupList = [];
+    if (resUsuarios.error) console.warn('[VersusHub Torneios] Aviso ao buscar jogadores das inscrições:', resUsuarios.error.message || resUsuarios.error);
+    if (resEquipes.error) console.warn('[VersusHub Torneios] Aviso ao buscar equipes das inscrições:', resEquipes.error.message || resEquipes.error);
 
-        // Extrai lineup gravada na inscrição
-        if (insc.lineup) {
-          if (Array.isArray(insc.lineup)) {
-            lineupList = insc.lineup;
-          } else if (typeof insc.lineup === 'string') {
-            try { lineupList = JSON.parse(insc.lineup); } catch (e) {}
-          }
-        }
+    const usuarios = new Map();
+    (resUsuarios.data || []).forEach(u => {
+      if (u?.email) usuarios.set(String(u.email).trim().toLowerCase(), u);
+    });
+    const equipes = new Map();
+    (resEquipes.data || []).forEach(eq => {
+      if (eq?.id != null) equipes.set(String(eq.id), eq);
+    });
 
-        if (tipo === 'equipe') {
-          try {
-            let eqData = null;
+    return { usuarios, equipes };
+  }
 
-            // 1. Consulte a tabela 'equipes' no Supabase buscando tanto pelo ID quanto pelo nome da equipe
-            try {
-              const { data: resOr, error: errOr } = await supabase
-                .from('equipes')
-                .select('id, nome, tag, logo, leaderName, leaderEmail')
-                .or(`id.eq.${idPart},nome.eq.${idPart}`)
-                .maybeSingle();
+  function montarSolicitacao(insc, { usuarios, equipes }) {
+    const tipo = String(insc.tipo || 'individual').toLowerCase() === 'equipe' ? 'equipe' : 'individual';
 
-              if (!errOr && resOr) {
-                eqData = resOr;
-              }
-            } catch (eOr) {}
-
-            if (!eqData) {
-              try {
-                const { data: resById } = await supabase
-                  .from('equipes')
-                  .select('id, nome, tag, logo, leaderName, leaderEmail')
-                  .eq('id', String(idPart))
-                  .maybeSingle();
-
-                if (resById) {
-                  eqData = resById;
-                } else {
-                  const { data: resByNome } = await supabase
-                    .from('equipes')
-                    .select('id, nome, tag, logo, leaderName, leaderEmail')
-                    .eq('nome', String(idPart))
-                    .maybeSingle();
-                  if (resByNome) eqData = resByNome;
-                }
-              } catch (eFallback) {}
-            }
-
-            // 2. RENDERIZAÇÃO DO CARD DE SOLICITAÇÃO
-            if (eqData) {
-              nome = eqData.nome + (eqData.tag ? ` [${eqData.tag}]` : '');
-              foto = eqData.logo || '/image/logo.png';
-              sub = `Líder: ${eqData.leaderName || eqData.leaderEmail || insc.user_email}`;
-              if (window.setCachedImage && eqData.logo) {
-                window.setCachedImage(`team_logo_${idPart}`, eqData.logo);
-              }
-            } else {
-              // Se não for encontrada no banco remoto, busque no cache local (vh_createdTeams / vh_cachedEquipes) pelo id ou nome
-              let found = null;
-              try {
-                const localTeams = JSON.parse(localStorage.getItem('vh_createdTeams') || '[]');
-                const cachedTeams = JSON.parse(localStorage.getItem('vh_cachedEquipes') || '[]');
-                const allLocal = [...localTeams, ...cachedTeams];
-
-                found = allLocal.find(t => 
-                  String(t.id) === String(idPart) || 
-                  (t.nome && String(t.nome).toLowerCase() === String(idPart).toLowerCase())
-                );
-              } catch (eLoc) {}
-
-              if (found) {
-                nome = found.nome + (found.tag ? ` [${found.tag}]` : '');
-                foto = found.logo || '/image/logo.png';
-                sub = `Líder: ${found.leaderName || found.leaderEmail || insc.user_email}`;
-              } else {
-                if (insc.equipe_nome) {
-                  nome = insc.equipe_nome;
-                } else if (String(idPart).startsWith('team-')) {
-                  nome = 'Equipe ' + String(idPart).replace('team-', '');
-                } else {
-                  nome = idPart;
-                }
-                foto = (window.getCachedImage && window.getCachedImage(`team_logo_${idPart}`)) || '/image/logo.png';
-                sub = `Líder: ${insc.user_email || 'Não informado'}`;
-              }
-            }
-
-            // Fallback para buscar a lineup na tabela membros_equipe caso esteja vazia na inscrição
-            if (!lineupList || lineupList.length === 0) {
-              try {
-                const searchIds = [String(idPart)];
-                if (eqData?.id) searchIds.push(String(eqData.id));
-                if (eqData?.nome) searchIds.push(String(eqData.nome));
-
-                const { data: membrosAceitos } = await supabase
-                  .from('membros_equipe')
-                  .select('id, user_email, status')
-                  .in('equipe_id', searchIds)
-                  .eq('status', 'Aceito');
-
-                if (Array.isArray(membrosAceitos) && membrosAceitos.length > 0) {
-                  const emails = Array.from(new Set(membrosAceitos.map(m => m.user_email).filter(Boolean)));
-                  if (emails.length > 0) {
-                    const { data: uData } = await supabase
-                      .from('usuarios')
-                      .select('id, nome, email, avatar')
-                      .in('email', emails);
-
-                    const uMap = new Map((uData || []).map(u => [u.email, u]));
-                    lineupList = emails.map(em => {
-                      const u = uMap.get(em) || {};
-                      return {
-                        id: u.id || em,
-                        email: em,
-                        nome: u.nome || em.split('@')[0],
-                        avatar: u.avatar || '/image/boneco_logo_ofc.png'
-                      };
-                    });
-                  }
-                }
-              } catch (errLineupFb) {
-                console.warn('Erro ao carregar lineup fallback:', errLineupFb);
-              }
-            }
-
-          } catch (errEq) {
-            console.warn('Erro ao consultar equipe:', errEq);
-          }
-        } else {
-          try {
-            const { data: uData } = await supabase
-              .from('usuarios')
-              .select('id, nome, email, avatar')
-              .eq('email', idPart)
-              .maybeSingle();
-
-            if (uData) {
-              if (uData.nome) nome = uData.nome;
-              if (uData.avatar) foto = uData.avatar;
-              sub = uData.email || idPart;
-            } else {
-              const rawLogged = localStorage.getItem('vh_loggedUser');
-              if (rawLogged) {
-                const u = JSON.parse(rawLogged);
-                if (u.email === idPart) {
-                  nome = u.nome || idPart;
-                  if (u.avatar) foto = u.avatar;
-                }
-              }
-            }
-          } catch (errU) {
-            console.warn('Erro ao consultar usuário:', errU);
-          }
-        }
-
+    if (tipo === 'equipe') {
+      const idEquipe = String(insc.id_participante || '');
+      const eq = equipes.get(idEquipe);
+      const nomeEquipe = eq?.nome || insc.equipe_nome || 'Equipe sem nome';
+      const lider = eq?.leaderName || eq?.leaderEmail || insc.user_email || 'Não informado';
+      const lineup = lineupDaInscricao(insc).map(m => {
+        const u = m.email ? usuarios.get(m.email.toLowerCase()) : null;
         return {
-          id: insc.id || '',
-          tipo,
-          id_participante: idPart,
-          user_email: insc.user_email,
-          nome,
-          foto,
-          sub,
-          lineup: lineupList
+          email: m.email,
+          nome: u?.nome || m.nome || (m.email ? m.email.split('@')[0] : 'Jogador'),
+          foto: urlImagemSegura(u?.avatar, FOTO_JOGADOR_PADRAO)
         };
       });
+      return {
+        id: String(insc.id || ''),
+        tipo,
+        nome: nomeEquipe + (eq?.tag ? ` [${eq.tag}]` : ''),
+        foto: urlImagemSegura(eq?.logo, LOGO_EQUIPE_PADRAO),
+        fotoPadrao: LOGO_EQUIPE_PADRAO,
+        sub: `Líder: ${lider}`,
+        user_email: insc.user_email || '',
+        lineup
+      };
+    }
 
-      const detalhes = await Promise.all(promessas);
+    const email = emailDaInscricaoIndividual(insc);
+    const u = email ? usuarios.get(email.toLowerCase()) : null;
+    return {
+      id: String(insc.id || ''),
+      tipo,
+      nome: u?.nome || (email ? email.split('@')[0] : 'Jogador'),
+      foto: urlImagemSegura(u?.avatar, FOTO_JOGADOR_PADRAO),
+      fotoPadrao: FOTO_JOGADOR_PADRAO,
+      sub: email || 'Solicitante',
+      user_email: email,
+      lineup: []
+    };
+  }
 
-      container.innerHTML = detalhes.map(item => `
+  function cardSolicitacaoHTML(item) {
+    const ehEquipe = item.tipo === 'equipe';
+    const temLineup = ehEquipe && item.lineup.length > 0;
+    return `
         <div class="solicitacao-card" style="display: flex; flex-direction: column; gap: 10px; background: #161622; border: 1px solid #28283a; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; width: 100%;">
             <div style="display: flex; align-items: center; gap: 12px; min-width: 200px; flex: 1;">
               <img
-                src="${item.foto}"
+                src="${escapeHtml(item.foto)}"
                 alt="${escapeHtml(item.nome)}"
-                onerror="this.src='/image/boneco_logo_ofc.png'"
-                style="width: 46px; height: 46px; border-radius: ${item.tipo === 'equipe' ? '10px' : '50%'}; object-fit: cover; border: 2px solid ${item.tipo === 'equipe' ? '#3b82f6' : '#ef4444'}; flex-shrink: 0;"
-              / referrerpolicy="no-referrer">
+                data-padrao="${escapeHtml(item.fotoPadrao)}"
+                referrerpolicy="no-referrer"
+                style="width: 46px; height: 46px; border-radius: ${ehEquipe ? '10px' : '50%'}; object-fit: cover; border: 2px solid ${ehEquipe ? '#3b82f6' : '#ef4444'}; flex-shrink: 0;"
+              >
               <div style="min-width: 0; flex: 1;">
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                   <strong style="color: #ffffff; font-size: 14px; font-weight: 600; word-break: break-word; overflow-wrap: anywhere;">${escapeHtml(item.nome)}</strong>
-                  <span style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: ${item.tipo === 'equipe' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(239, 68, 68, 0.15)'}; color: ${item.tipo === 'equipe' ? '#60a5fa' : '#f87171'}; border: 1px solid ${item.tipo === 'equipe' ? 'rgba(59, 130, 246, 0.3)' : 'rgba(239, 68, 68, 0.3)'};">
-                    <i class="fa-solid ${item.tipo === 'equipe' ? 'fa-shield-halved' : 'fa-user'}"></i> ${item.tipo === 'equipe' ? 'Equipe' : 'Individual'}
+                  <span style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: ${ehEquipe ? 'rgba(59, 130, 246, 0.15)' : 'rgba(239, 68, 68, 0.15)'}; color: ${ehEquipe ? '#60a5fa' : '#f87171'}; border: 1px solid ${ehEquipe ? 'rgba(59, 130, 246, 0.3)' : 'rgba(239, 68, 68, 0.3)'};">
+                    <i class="fa-solid ${ehEquipe ? 'fa-shield-halved' : 'fa-user'}"></i> ${ehEquipe ? 'Equipe' : 'Individual'}
                   </span>
                 </div>
-                <span style="display: block; font-size: 12px; color: #9ca3af; margin-top: 3px;">${escapeHtml(item.sub)}</span>
+                <span style="display: block; font-size: 12px; color: #9ca3af; margin-top: 3px; overflow-wrap: anywhere;">${escapeHtml(item.sub)}</span>
 
-                ${item.tipo === 'equipe' && item.lineup && item.lineup.length > 0 ? `
+                ${temLineup ? `
                   <div style="margin-top: 6px;">
                     <button
                       type="button"
                       class="btn-toggle-lineup-modal"
                       data-card-id="${escapeHtml(item.id)}"
+                      aria-expanded="false"
                       style="background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.4); color: #a5b4fc; padding: 4px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;"
                     >
                       <i class="fa-solid fa-users"></i> Ver Escalados (${item.lineup.length}) <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i>
@@ -1556,8 +1470,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 type="button"
                 class="btn-aprovar-inscricao"
                 data-id="${escapeHtml(item.id)}"
-                data-torneio="${escapeHtml(torneio.id)}"
-                data-part="${escapeHtml(item.id_participante)}"
                 data-email="${escapeHtml(item.user_email)}"
                 style="background: #059669; border: 1px solid #10b981; color: #ffffff; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;"
               >
@@ -1567,9 +1479,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 type="button"
                 class="btn-recusar-inscricao"
                 data-id="${escapeHtml(item.id)}"
-                data-torneio="${escapeHtml(torneio.id)}"
-                data-part="${escapeHtml(item.id_participante)}"
-                data-email="${escapeHtml(item.user_email)}"
                 style="background: #7f1d1d; border: 1px solid #ef4444; color: #ffffff; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;"
               >
                 <i class="fa-solid fa-xmark"></i> Recusar
@@ -1577,18 +1486,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
           </div>
 
-          ${item.tipo === 'equipe' && item.lineup && item.lineup.length > 0 ? `
-            <div id="lineup-expand-${escapeHtml(item.id)}" style="display: none; width: 100%; margin-top: 6px; padding: 10px 12px; background: #11111a; border: 1px solid #2b2b3d; border-radius: 8px; box-sizing: border-box;">
+          ${temLineup ? `
+            <div class="lineup-expand-modal" data-card-id="${escapeHtml(item.id)}" style="display: none; width: 100%; margin-top: 6px; padding: 10px 12px; background: #11111a; border: 1px solid #2b2b3d; border-radius: 8px; box-sizing: border-box;">
               <div style="font-size: 12px; font-weight: 700; color: #818cf8; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
                 <i class="fa-solid fa-list-check"></i> Line-up Escalada (${item.lineup.length} Jogadores)
               </div>
               <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px;">
                 ${item.lineup.map(p => `
                   <div style="display: flex; align-items: center; gap: 8px; background: #1a1a26; padding: 6px 10px; border-radius: 6px; border: 1px solid #2a2a3c;">
-                    <img src="${p.avatar || p.foto || '/image/boneco_logo_ofc.png'}" alt="${escapeHtml(p.nome || 'Jogador')}" onerror="this.src='/image/boneco_logo_ofc.png'" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid #3b82f6; flex-shrink: 0;" / referrerpolicy="no-referrer">
+                    <img src="${escapeHtml(p.foto)}" alt="${escapeHtml(p.nome)}" data-padrao="${FOTO_JOGADOR_PADRAO}" referrerpolicy="no-referrer" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid #3b82f6; flex-shrink: 0;">
                     <div style="overflow: hidden;">
-                      <div style="font-size: 12px; font-weight: 600; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(p.nome || p.email || 'Jogador')}</div>
-                      <div style="font-size: 10px; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(p.email || '')}</div>
+                      <div style="font-size: 12px; font-weight: 600; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(p.nome)}</div>
+                      <div style="font-size: 10px; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(p.email)}</div>
                     </div>
                   </div>
                 `).join('')}
@@ -1596,238 +1505,237 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
           ` : ''}
         </div>
-      `).join('');
+      `;
+  }
 
-      // Listener para toggle da lineup
-      container.querySelectorAll('.btn-toggle-lineup-modal').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const cardId = btn.getAttribute('data-card-id');
-          const expandContainer = container.querySelector(`#lineup-expand-${cardId}`);
-          if (expandContainer) {
-            const isHidden = expandContainer.style.display === 'none';
-            expandContainer.style.display = isHidden ? 'block' : 'none';
-            btn.style.background = isHidden ? 'rgba(99, 102, 241, 0.35)' : 'rgba(99, 102, 241, 0.15)';
-          }
-        });
-      });
+  /** Mantém a cópia local (usada só como complemento no chaveamento) igual ao banco. */
+  function sincronizarInscricaoLocal(idInsc, novoStatus) {
+    try {
+      const lista = JSON.parse(localStorage.getItem('vh_inscricoes') || '[]');
+      if (!Array.isArray(lista)) return;
+      const atualizada = novoStatus
+        ? lista.map(i => (String(i?.id) === String(idInsc) ? { ...i, status: novoStatus } : i))
+        : lista.filter(i => String(i?.id) !== String(idInsc));
+      localStorage.setItem('vh_inscricoes', JSON.stringify(atualizada));
+    } catch (e) {}
+  }
 
-      const isUuidValido = (id) => typeof id === 'string' && id.length === 36 && id.includes('-');
+  function avisarInscricoesAlteradas(idTorneio, torneio) {
+    if (typeof window.carregarParticipantesConfirmados === 'function') {
+      try { window.carregarParticipantesConfirmados(idTorneio, null, torneio); } catch (e) {}
+    }
+    const payloadEv = { detail: { torneioId: idTorneio }, bubbles: true };
+    document.dispatchEvent(new CustomEvent('versus:inscricoes-updated', payloadEv));
+    window.dispatchEvent(new CustomEvent('versus:inscricoes-updated', payloadEv));
+    document.dispatchEvent(new CustomEvent('versus:bracket-updated', payloadEv));
+    window.dispatchEvent(new CustomEvent('versus:bracket-updated', payloadEv));
+  }
 
-      // Eventos de Aceitar
-      container.querySelectorAll('.btn-aprovar-inscricao').forEach(btn => {
-        btn.addEventListener('click', async (e) => {
-          e.preventDefault();
-          const idInsc = btn.dataset.id;
-          const idTorneio = btn.dataset.torneio;
-          const idPart = btn.dataset.part;
-          const userEmail = btn.dataset.email;
+  async function carregarSolicitacoesTorneio(torneio, modalOverlay) {
+    const container = modalOverlay.querySelector('#listaSolicitacoesInscricao');
+    if (!container) return;
+    const idTorneio = String(torneio.id);
 
-          btn.disabled = true;
-          btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Aceitando...';
+    container.setAttribute('aria-busy', 'true');
 
-          try {
-            const nomeTorneio = (torneio && torneio.nome) ? torneio.nome : 'Torneio';
-            let targetInscEmail = (userEmail || '').toLowerCase().trim();
-            if (!targetInscEmail && idPart && idPart.includes('@')) {
-              targetInscEmail = idPart.toLowerCase().trim();
-            }
-
-            // Atualiza Supabase com validação estrita de UUID e fallback por torneio_id + user_email / id_participante
-            let atualizou = false;
-            const novoStatus = 'Aceito';
-
-            if (isUuidValido(idInsc)) {
-              try {
-                const { data, error } = await supabase.from('inscricoes').update({ status: novoStatus }).eq('id', idInsc).select();
-                if (!error && data && data.length > 0) atualizou = true;
-              } catch (e) {}
-            }
-
-            if (!atualizou) {
-              try {
-                if (userEmail) {
-                  await supabase.from('inscricoes').update({ status: novoStatus }).eq('torneio_id', String(idTorneio)).eq('user_email', userEmail);
-                }
-                if (idPart) {
-                  await supabase.from('inscricoes').update({ status: novoStatus }).eq('torneio_id', String(idTorneio)).eq('id_participante', String(idPart));
-                }
-              } catch (e) {}
-            }
-
-            const emailParticipante = (userEmail || '').trim().toLowerCase();
-            if (emailParticipante) {
-              try {
-                await supabase.from('notificacoes').insert([{
-                  user_email: emailParticipante,
-                  titulo: 'Inscrição Confirmada!',
-                  mensagem: `Sua inscrição no torneio foi aprovada pelo organizador!`,
-                  tipo: 'torneio',
-                  link: `/torneio/custom.html?id=${idTorneio}`,
-                  lida: false
-                }]);
-              } catch (eNotif) {}
-            }
-          } catch (errDb) {
-            console.warn('[VersusHub Torneios] Aviso ao atualizar inscrição no Supabase:', errDb?.message || errDb);
-          }
-
-          // Atualiza cache local vh_inscricoes e vh_joinedTournaments_
-          try {
-            const allLocal = JSON.parse(localStorage.getItem('vh_inscricoes') || '[]');
-            allLocal.forEach(i => {
-              if (
-                String(i.torneio_id) === String(idTorneio) &&
-                ((idInsc && String(i.id) === String(idInsc)) ||
-                 (idPart && String(i.id_participante) === String(idPart)) ||
-                 (userEmail && String(i.user_email).toLowerCase() === String(userEmail).toLowerCase()))
-              ) {
-                i.status = 'Aceito';
-              }
-            });
-            try { localStorage.setItem('vh_inscricoes', JSON.stringify(allLocal)); } catch (eSet) {}
-
-            // Atualiza status em vh_joinedTournaments_ do usuário
-            const targetEmailKey = userEmail || idPart || '';
-            if (targetEmailKey) {
-              const storageKey = `vh_joinedTournaments_${targetEmailKey}`;
-              const joined = JSON.parse(localStorage.getItem(storageKey) || '[]');
-              joined.forEach(j => {
-                if (String(j.id) === String(idTorneio) || String(j.torneio_id) === String(idTorneio)) {
-                  j.inscricaoStatus = 'Aceito';
-                  j.status = 'Aceito';
-                }
-              });
-              try { localStorage.setItem(storageKey, JSON.stringify(joined)); } catch (eSet) {}
-            }
-          } catch (eLocal) {
-            console.warn('Erro ao atualizar cache local de inscricoes:', eLocal);
-          }
-
-          if (typeof showToast === 'function') {
-            showToast('Inscrição aceita com sucesso!');
-          }
-
-          // Atualiza a contagem de participantes confirmados na tela do torneio e dispara eventos
-          if (typeof carregarParticipantesConfirmados === 'function') {
-            try { carregarParticipantesConfirmados(idTorneio, null, torneio); } catch (e) {}
-          }
-          if (typeof window.carregarParticipantesConfirmados === 'function') {
-            try { window.carregarParticipantesConfirmados(idTorneio, null, torneio); } catch (e) {}
-          }
-
-          const payloadEv = { detail: { torneioId: idTorneio }, bubbles: true };
-          document.dispatchEvent(new CustomEvent('versus:inscricoes-updated', payloadEv));
-          window.dispatchEvent(new CustomEvent('versus:inscricoes-updated', payloadEv));
-          document.dispatchEvent(new CustomEvent('versus:bracket-updated', payloadEv));
-          window.dispatchEvent(new CustomEvent('versus:bracket-updated', payloadEv));
-
-          // Recarrega o modal
-          carregarSolicitacoesTorneio(torneio, modalOverlay);
-        });
-      });
-
-      // Eventos de Recusar
-      container.querySelectorAll('.btn-recusar-inscricao').forEach(btn => {
-        btn.addEventListener('click', async (e) => {
-          e.preventDefault();
-          const idInsc = btn.dataset.id;
-          const idTorneio = btn.dataset.torneio;
-          const idPart = btn.dataset.part;
-          const userEmail = btn.dataset.email;
-
-          const confirmou = await abrirModalConfirmacao({
-            titulo: 'Recusar Inscrição',
-            mensagem: 'Deseja realmente recusar esta solicitação de inscrição?',
-            subtexto: 'O participante será removido da lista do torneio e não constará no chaveamento.',
-            tipoIcone: 'warning',
-            textoConfirmar: 'Sim, Recusar',
-            iconeConfirmar: 'fa-solid fa-user-xmark'
-          });
-          if (!confirmou) return;
-
-          btn.disabled = true;
-          btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Recusando...';
-
-          try {
-            let deletou = false;
-
-            // Delete por UUID se for válido
-            if (isUuidValido(idInsc)) {
-              try {
-                const { data, error } = await supabase.from('inscricoes').delete().eq('id', idInsc).select();
-                if (!error && data && data.length > 0) deletou = true;
-              } catch (e) {}
-            }
-
-            // Fallback obrigatório por torneio_id + user_email / id_participante
-            if (!deletou) {
-              try {
-                if (userEmail) {
-                  await supabase.from('inscricoes').delete().eq('torneio_id', String(idTorneio)).eq('user_email', userEmail);
-                }
-                if (idPart) {
-                  await supabase.from('inscricoes').delete().eq('torneio_id', String(idTorneio)).eq('id_participante', String(idPart));
-                }
-              } catch (e) {}
-            }
-          } catch (errDb) {
-            console.warn('Erro ao deletar inscrição no Supabase:', errDb);
-          }
-
-          // Remove do cache local vh_inscricoes e vh_joinedTournaments_
-          try {
-            const allLocal = JSON.parse(localStorage.getItem('vh_inscricoes') || '[]');
-            const filtrado = allLocal.filter(i => {
-              if (String(i.torneio_id) !== String(idTorneio)) return true;
-              if (idInsc && String(i.id) === String(idInsc)) return false;
-              if (userEmail && String(i.user_email).toLowerCase() === String(userEmail).toLowerCase()) return false;
-              if (idPart && (String(i.id_participante) === String(idPart) || String(i.equipe_nome) === String(idPart))) return false;
-              return true;
-            });
-            try { localStorage.setItem('vh_inscricoes', JSON.stringify(filtrado)); } catch (eSet) {}
-
-            const targetEmailKey = userEmail || idPart || '';
-            if (targetEmailKey) {
-              const storageKey = `vh_joinedTournaments_${targetEmailKey}`;
-              const joined = JSON.parse(localStorage.getItem(storageKey) || '[]');
-              const joinedFiltrado = (Array.isArray(joined) ? joined : []).filter(j => String(j.id) !== String(idTorneio) && String(j.torneio_id) !== String(idTorneio));
-              try { localStorage.setItem(storageKey, JSON.stringify(joinedFiltrado)); } catch (eSet) {}
-            }
-          } catch (eLocal) {}
-
-          if (typeof showToast === 'function') {
-            showToast('Inscrição recusada.');
-          }
-
-          // Atualiza a contagem de participantes confirmados na tela do torneio e dispara eventos
-          if (typeof carregarParticipantesConfirmados === 'function') {
-            try { carregarParticipantesConfirmados(idTorneio, null, torneio); } catch (e) {}
-          }
-          if (typeof window.carregarParticipantesConfirmados === 'function') {
-            try { window.carregarParticipantesConfirmados(idTorneio, null, torneio); } catch (e) {}
-          }
-
-          const payloadEv = { detail: { torneioId: idTorneio }, bubbles: true };
-          document.dispatchEvent(new CustomEvent('versus:inscricoes-updated', payloadEv));
-          window.dispatchEvent(new CustomEvent('versus:inscricoes-updated', payloadEv));
-          document.dispatchEvent(new CustomEvent('versus:bracket-updated', payloadEv));
-          window.dispatchEvent(new CustomEvent('versus:bracket-updated', payloadEv));
-
-          // Recarrega o modal
-          carregarSolicitacoesTorneio(torneio, modalOverlay);
-        });
-      });
-
+    let pendentes;
+    try {
+      const { data, error } = await supabase
+        .from('inscricoes')
+        .select(COLUNAS_INSCRICAO_PENDENTE)
+        .eq('torneio_id', idTorneio)
+        .eq('status', 'Pendente')
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      pendentes = Array.isArray(data) ? data : [];
     } catch (err) {
-      console.error('Erro ao listar solicitações:', err);
+      console.warn('[VersusHub Torneios] Falha ao carregar inscrições pendentes:', err?.message || err);
+      container.setAttribute('aria-busy', 'false');
       container.innerHTML = `
-        <div style="color: #ef4444; padding: 20px; text-align: center;">
-          <i class="fa-solid fa-triangle-exclamation"></i> Erro ao carregar solicitações.
+        <div role="alert" style="text-align: center; padding: 36px 16px; background: #181824; border-radius: 12px; border: 1px dashed #3b1d22;">
+          <i class="fa-solid fa-triangle-exclamation" style="font-size: 34px; color: #ef4444; margin-bottom: 12px; display: block;"></i>
+          <strong style="color: #ffffff; font-size: 15px; display: block;">Não foi possível carregar as solicitações</strong>
+          <p style="font-size: 13px; color: #9ca3af; margin: 6px 0 14px 0;">Verifique sua conexão e tente novamente.</p>
+          <button type="button" data-tentar-novamente style="background: rgba(59, 130, 246, 0.2); border: 1px solid #3b82f6; color: #93c5fd; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-rotate-right"></i> Tentar novamente
+          </button>
         </div>
       `;
+      const tentar = container.querySelector('[data-tentar-novamente]');
+      if (tentar) {
+        tentar.addEventListener('click', () => {
+          container.innerHTML = `
+            <div style="text-align: center; padding: 30px; color: #9ca3af;">
+              <i class="fa-solid fa-spinner fa-spin" style="font-size: 24px; color: #60a5fa;"></i>
+              <span style="display: block; margin-top: 10px; font-size: 14px;">Carregando solicitações...</span>
+            </div>`;
+          carregarSolicitacoesTorneio(torneio, modalOverlay);
+        }, { once: true });
+      }
+      return;
     }
+
+    if (pendentes.length === 0) {
+      container.setAttribute('aria-busy', 'false');
+      container.innerHTML = `
+        <div style="text-align: center; padding: 40px 16px; background: #181824; border-radius: 12px; border: 1px dashed #2b2b3d;">
+          <i class="fa-solid fa-clipboard-check" style="font-size: 38px; color: #34d399; margin-bottom: 12px; display: block;"></i>
+          <strong style="color: #ffffff; font-size: 15px; display: block;">Nenhuma solicitação pendente</strong>
+          <p style="font-size: 13px; color: #9ca3af; margin: 6px 0 0 0;">
+            Todas as inscrições para este torneio foram respondidas ou ainda não há novos pedidos.
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    let dados = { usuarios: new Map(), equipes: new Map() };
+    try {
+      dados = await buscarDadosParticipantes(pendentes);
+    } catch (err) {
+      console.warn('[VersusHub Torneios] Aviso ao buscar participantes das inscrições:', err?.message || err);
+    }
+
+    const itens = pendentes.map(insc => montarSolicitacao(insc, dados));
+    container.innerHTML = itens.map(cardSolicitacaoHTML).join('');
+    container.setAttribute('aria-busy', 'false');
+
+    // Imagem quebrada volta para a padrão (sem atributo onerror no HTML)
+    container.querySelectorAll('img[data-padrao]').forEach(img => {
+      img.addEventListener('error', () => {
+        const padrao = img.dataset.padrao;
+        if (padrao && !img.src.endsWith(padrao)) img.src = padrao;
+      }, { once: true });
+    });
+
+    // Mostrar / esconder a escalação da equipe
+    container.querySelectorAll('.btn-toggle-lineup-modal').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const card = btn.closest('.solicitacao-card');
+        const painel = card ? card.querySelector('.lineup-expand-modal') : null;
+        if (!painel) return;
+        const abrir = painel.style.display === 'none';
+        painel.style.display = abrir ? 'block' : 'none';
+        btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+        btn.style.background = abrir ? 'rgba(99, 102, 241, 0.35)' : 'rgba(99, 102, 241, 0.15)';
+      });
+    });
+
+    function travarBotoesDoCard(btn, travar) {
+      const card = btn.closest('.solicitacao-card');
+      if (!card) return;
+      card.querySelectorAll('.btn-aprovar-inscricao, .btn-recusar-inscricao').forEach(b => { b.disabled = travar; });
+    }
+
+    // Aceitar: muda o status no banco e só confirma se a linha foi mesmo alterada
+    container.querySelectorAll('.btn-aprovar-inscricao').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const idInsc = btn.dataset.id;
+        const emailParticipante = String(btn.dataset.email || '').trim().toLowerCase();
+        if (!idInsc) return;
+
+        const textoOriginal = btn.innerHTML;
+        travarBotoesDoCard(btn, true);
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Aceitando...';
+
+        let alteradas = [];
+        try {
+          const { data, error } = await supabase
+            .from('inscricoes')
+            .update({ status: 'Aceito' })
+            .eq('id', idInsc)
+            .eq('torneio_id', idTorneio)
+            .eq('status', 'Pendente')
+            .select('id');
+          if (error) throw error;
+          alteradas = Array.isArray(data) ? data : [];
+        } catch (err) {
+          console.warn('[VersusHub Torneios] Falha ao aceitar inscrição:', err?.message || err);
+          showToast('Não foi possível aceitar a inscrição. Tente novamente.', 'error');
+          btn.innerHTML = textoOriginal;
+          travarBotoesDoCard(btn, false);
+          return;
+        }
+
+        if (alteradas.length === 0) {
+          // Já respondida em outra aba ou sem permissão: a lista é recarregada do banco
+          showToast('Esta inscrição não está mais pendente ou você não tem permissão para alterá-la.', 'warning');
+          carregarSolicitacoesTorneio(torneio, modalOverlay);
+          return;
+        }
+
+        if (emailParticipante) {
+          await enviarNotificacao({
+            user_email: emailParticipante,
+            titulo: 'Inscrição Confirmada!',
+            mensagem: 'Sua inscrição no torneio foi aprovada pelo organizador!',
+            tipo: 'torneio',
+            link: `/torneio/custom.html?id=${encodeURIComponent(idTorneio)}`
+          });
+        }
+
+        sincronizarInscricaoLocal(idInsc, 'Aceito');
+        showToast('Inscrição aceita com sucesso!');
+        avisarInscricoesAlteradas(idTorneio, torneio);
+        carregarSolicitacoesTorneio(torneio, modalOverlay);
+      });
+    });
+
+    // Recusar: apaga a inscrição pendente e só confirma se a linha foi mesmo apagada
+    container.querySelectorAll('.btn-recusar-inscricao').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const idInsc = btn.dataset.id;
+        if (!idInsc) return;
+
+        const confirmou = await abrirModalConfirmacao({
+          titulo: 'Recusar Inscrição',
+          mensagem: 'Deseja realmente recusar esta solicitação de inscrição?',
+          subtexto: 'O participante será removido da lista do torneio e não constará no chaveamento.',
+          tipoIcone: 'warning',
+          textoConfirmar: 'Sim, Recusar',
+          iconeConfirmar: 'fa-solid fa-user-xmark'
+        });
+        if (!confirmou) return;
+
+        const textoOriginal = btn.innerHTML;
+        travarBotoesDoCard(btn, true);
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Recusando...';
+
+        let apagadas = [];
+        try {
+          const { data, error } = await supabase
+            .from('inscricoes')
+            .delete()
+            .eq('id', idInsc)
+            .eq('torneio_id', idTorneio)
+            .eq('status', 'Pendente')
+            .select('id');
+          if (error) throw error;
+          apagadas = Array.isArray(data) ? data : [];
+        } catch (err) {
+          console.warn('[VersusHub Torneios] Falha ao recusar inscrição:', err?.message || err);
+          showToast('Não foi possível recusar a inscrição. Tente novamente.', 'error');
+          btn.innerHTML = textoOriginal;
+          travarBotoesDoCard(btn, false);
+          return;
+        }
+
+        if (apagadas.length === 0) {
+          showToast('Esta inscrição não está mais pendente ou você não tem permissão para alterá-la.', 'warning');
+          carregarSolicitacoesTorneio(torneio, modalOverlay);
+          return;
+        }
+
+        sincronizarInscricaoLocal(idInsc, null);
+        showToast('Inscrição recusada.');
+        avisarInscricoesAlteradas(idTorneio, torneio);
+        carregarSolicitacoesTorneio(torneio, modalOverlay);
+      });
+    });
   }
 
   // ==============================================================================
