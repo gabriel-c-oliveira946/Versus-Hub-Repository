@@ -1,5 +1,5 @@
 // /torneio/js/custom.js
-import { supabase, enviarNotificacao, imagemParaStorage, infoPlanoDoUsuario, nomeComPlanoHTML } from '/supabaseClient.js';
+import { supabase, enviarNotificacao, imagemParaStorage, infoPlanoDoUsuario, nomeOrganizadorLinkHTML } from '/supabaseClient.js';
 import { prepararCampoTrailer, conferirCampoTrailer, salvarTrailerTorneio, mensagemErroTrailer, exibirTrailerTorneio } from '/trailer.js';
 import {
   carregarPartidasTorneio,
@@ -518,31 +518,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     infoOrganizador.style.margin = '4px 0 10px 0';
 
     if (torneio.criadorEmail) {
+      // Nome do organizador (ou o e-mail, se o perfil não for achado) como link
+      // para o perfil público, com selo (Pro/Pro+) e cor do nome; corta com
+      // reticências se não couber, com o nome completo no title
+      const emailOrganizador = String(torneio.criadorEmail).trim();
+      let organizador = { nome: emailOrganizador, id: '' };
       try {
         const { data: usuario, error: userError } = await supabase
           .from('usuarios')
-          .select('nome')
+          .select('id, nome')
           .eq('email', torneio.criadorEmail)
-          .single();
-
-        if (!userError && usuario && usuario.nome) {
-          infoOrganizador.innerHTML = `<i class="fa-solid fa-user-shield" style="color: #ff7300; margin-right: 6px;"></i>Organizador: <strong style="color: #ffffff; margin-left: 4px;">${usuario.nome}</strong>`;
-        } else {
-          infoOrganizador.innerHTML = `<i class="fa-solid fa-user-shield" style="color: #ff7300; margin-right: 6px;"></i>Organizador: <strong style="color: #ffffff; margin-left: 4px;">${torneio.criadorEmail}</strong>`;
-        }
+          .maybeSingle();
+        if (!userError && usuario && usuario.nome) organizador = { nome: usuario.nome, id: usuario.id || '' };
       } catch (userCatchErr) {
         console.warn('Erro ao consultar criador do torneio:', userCatchErr);
-        infoOrganizador.innerHTML = `<i class="fa-solid fa-user-shield" style="color: #ff7300; margin-right: 6px;"></i>Organizador: <strong style="color: #ffffff; margin-left: 4px;">${torneio.criadorEmail}</strong>`;
       }
 
-      // Nome do organizador com selo (Pro/Pro+) e cor do nome; corta com
-      // reticências se não couber, com o nome completo no title
-      const nomeOrganizador = infoOrganizador.querySelector('strong')?.textContent || '';
+      const chavesPerfil = { id: organizador.id, email: emailOrganizador };
+      infoOrganizador.innerHTML = '<i class="fa-solid fa-user-shield" style="color: #ff7300; margin-right: 6px;"></i>Organizador: <strong style="color: #ffffff; margin-left: 4px;"></strong>';
       infoOrganizador.classList.add('vh-linha-nome');
-      infoPlanoDoUsuario({ email: torneio.criadorEmail })
+      const forte = infoOrganizador.querySelector('strong');
+      forte.innerHTML = nomeOrganizadorLinkHTML(organizador.nome, {}, chavesPerfil);
+      infoPlanoDoUsuario({ email: emailOrganizador })
         .then(info => {
-          const forte = infoOrganizador.querySelector('strong');
-          if (forte && nomeOrganizador) forte.innerHTML = nomeComPlanoHTML(nomeOrganizador, info);
+          forte.innerHTML = nomeOrganizadorLinkHTML(organizador.nome, info, chavesPerfil);
         })
         .catch(() => {});
     } else {

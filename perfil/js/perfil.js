@@ -1648,7 +1648,15 @@ document.addEventListener("DOMContentLoaded", () => {
   return isNaN(n) ? 0 : n;
 }
 
-function escapeHtml(str) { return escapeHtml(str); }
+// Escapa texto para usar dentro de HTML (antes chamava a si mesma e estourava a pilha)
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
 
 function normalizeText(str) {
   if (str === null || str === undefined) return '';
@@ -2304,7 +2312,6 @@ function normalizeText(str) {
   const badgeNavCriados = document.getElementById('badgeNavCriados');
   const listaTorneiosCriadosEl = document.getElementById('listaTorneiosCriados');
 
-  let dadosTorneiosCriados = null;
   let isCarregandoCriados = false;
 
   function atualizarBadgeTorneiosCriados(total) {
@@ -2315,16 +2322,16 @@ function normalizeText(str) {
 
   // Renderizador de Card de Torneio (Tema escuro VersusHub - Seção Pública)
   function renderCardTorneio(t, isOwnerMode) {
-    const isLive = t.ao_vivo === true || (t.status && t.status.toLowerCase().includes('vivo'));
-    let statusBadgeClass = t.statusClass || 'status-aberto';
-    let statusText = t.status || 'Inscrições abertas';
+    const isLive = Boolean(t.status && t.status.toLowerCase().includes('vivo'));
+    let statusBadgeClass = /^[\w-]+$/.test(t.statusClass || '') ? t.statusClass : 'status-aberto';
+    let statusText = escapeHtml(t.status || 'Inscrições abertas');
 
     if (isLive) {
       statusBadgeClass = 'status-andamento';
       statusText = '<i class="fa-solid fa-tower-broadcast"></i> Ao Vivo';
     }
 
-    const tournamentLink = t.link || `/torneio/custom.html?id=${encodeURIComponent(t.id)}`;
+    const tournamentLink = escapeHtml(linkSeguroTorneioPerfil(t));
     const actionsHtml = isOwnerMode
       ? `
         <div class="card-torneio-actions">
@@ -2347,7 +2354,7 @@ function normalizeText(str) {
     return `
       <article class="card-torneio-perfil" data-id="${escapeHtml(t.id)}">
         <div class="card-torneio-banner">
-          <img referrerpolicy="no-referrer" src="${t.banner || '/images/cerradocup.jpg'}" alt="${escapeHtml(t.nome)}" onerror="this.src='/images/cerradocup.jpg'">
+          <img referrerpolicy="no-referrer" loading="lazy" src="${escapeHtml(t.banner || '/images/cerradocup.jpg')}" alt="${escapeHtml(t.nome)}" onerror="this.onerror=null;this.src='/images/cerradocup.jpg'">
           <span class="card-torneio-status-badge ${statusBadgeClass}">${statusText}</span>
         </div>
         <div class="card-torneio-info">
@@ -2362,21 +2369,31 @@ function normalizeText(str) {
     `;
   }
 
-  // --------- SEÇÃO DE TORNEIOS FAVORITOS ---------
-  let dadosTorneiosFavoritos = null;
-  let isCarregandoFavoritos = false;
+  // --------- LISTAS DE TORNEIOS (FAVORITOS E CRIADOS): 12 POR VEZ ---------
+  // A paginação e o estado de erro ficam em /perfil/js/lista-paginada.js
+  let moduloListaPaginada = null;
+  const carregarModuloLista = () => (moduloListaPaginada = moduloListaPaginada || import('/perfil/js/lista-paginada.js'));
 
-  async function carregarTorneiosFavoritos(forceReload = false) {
-    const listaEl = document.getElementById("listaTorneiosFavoritos");
-    if (!listaEl) return;
-    if (isCarregandoFavoritos) return;
-    if (dadosTorneiosFavoritos !== null && !forceReload) {
-      return;
-    }
+  function linkSeguroTorneioPerfil(t) {
+    const link = String(t.link || '').trim();
+    if (/^\/(?!\/)/.test(link) || /^https?:\/\//i.test(link)) return link;
+    return `/torneio/custom.html?id=${encodeURIComponent(t.id)}`;
+  }
 
-    isCarregandoFavoritos = true;
-    listaEl.setAttribute('aria-busy', 'true');
-    listaEl.innerHTML = `
+  function normalizarTorneioCard(t) {
+    return {
+      id: t.id,
+      nome: t.nome || 'Torneio sem nome',
+      jogo: t.jogo || 'Competitivo',
+      data: t.data || 'A definir',
+      banner: t.banner || '/images/cerradocup.jpg',
+      status: t.status || 'Inscrições abertas',
+      statusClass: t.statusClass || 'status-aberto',
+      link: t.link || ''
+    };
+  }
+
+  const SKELETON_TORNEIOS = `
       <div class="card-torneio skeleton-card" aria-hidden="true">
         <div class="skeleton-shimmer skeleton-card-img"></div>
         <div class="card-info">
@@ -2395,13 +2412,64 @@ function normalizeText(str) {
       </div>
     `;
 
-    try {
-      const supabase = await getSupabase();
-      if (!supabase) {
-        throw new Error('Supabase indisponível');
-      }
+  function estadoErroTorneios(titulo) {
+    return `
+      <div class="empty-state-torneios" role="alert">
+        <div class="empty-state-icon-box" style="border-color: #ef4444; color: #ef4444;">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 class="empty-state-title">${titulo}</h3>
+        <p class="empty-state-desc">Verifique sua conexão e tente de novo.</p>
+        <button type="button" class="btn-perfil-empty-cta" data-tentar-novamente>
+          <i class="fa-solid fa-arrow-rotate-right"></i> Tentar novamente
+        </button>
+      </div>
+    `;
+  }
 
-      // Obtém e-mail do usuário logado
+  // Erro antes de a lista começar (módulo ou Supabase indisponível)
+  function mostrarErroInicial(listaEl, titulo, tentar) {
+    listaEl.innerHTML = estadoErroTorneios(titulo);
+    const btn = listaEl.querySelector('[data-tentar-novamente]');
+    if (btn) btn.addEventListener('click', () => tentar(true), { once: true });
+  }
+
+  // --------- SEÇÃO DE TORNEIOS FAVORITOS ---------
+  let favoritosCarregados = false;
+  let isCarregandoFavoritos = false;
+
+  const VAZIO_FAVORITOS = `
+          <div class="empty-state-torneios">
+            <div class="empty-state-icon-box" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08);">
+              <i class="fa-solid fa-heart-crack"></i>
+            </div>
+            <h3 class="empty-state-title">Nenhum torneio favoritado</h3>
+            <p class="empty-state-desc">
+              Você ainda não favoritou nenhum torneio. Clique no coração de um torneio para salvá-lo aqui!
+            </p>
+            <a href="/pagina_inicial/torneios.html" class="btn-perfil-empty-cta">
+              <i class="fa-solid fa-compass"></i> Explorar Torneios
+            </a>
+          </div>
+        `;
+
+  async function carregarTorneiosFavoritos(forceReload = false) {
+    const listaEl = document.getElementById("listaTorneiosFavoritos");
+    if (!listaEl) return;
+    if (isCarregandoFavoritos) return;
+    if (favoritosCarregados && !forceReload) return;
+
+    isCarregandoFavoritos = true;
+    listaEl.setAttribute('aria-busy', 'true');
+    listaEl.innerHTML = SKELETON_TORNEIOS;
+    const badgeFavoritos = document.getElementById('badgeNavFavoritos');
+
+    try {
+      const { criarListaPaginada, emailParaIlike } = await carregarModuloLista();
+      const supabase = await getSupabase();
+      if (!supabase) throw new Error('Supabase indisponível');
+
+      // E-mail do dono do perfil (ou da sessão)
       let userEmail = (user && user.email ? user.email : (loggedUser && loggedUser.email ? loggedUser.email : '')).trim().toLowerCase();
       if (!userEmail) {
         try {
@@ -2412,231 +2480,68 @@ function normalizeText(str) {
         } catch (eAuth) {}
       }
 
-      if (!userEmail) {
-        listaEl.innerHTML = `
-          <div class="empty-state-torneios">
-            <div class="empty-state-icon-box" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08);">
-              <i class="fa-solid fa-heart-crack"></i>
-            </div>
-            <h3 class="empty-state-title">Nenhum torneio favoritado</h3>
-            <p class="empty-state-desc">
-              Você ainda não favoritou nenhum torneio. Clique no coração de um torneio para salvá-lo aqui!
-            </p>
-            <a href="/pagina_inicial/torneios.html" class="btn-perfil-empty-cta">
-              <i class="fa-solid fa-compass"></i> Explorar Torneios
-            </a>
-          </div>
-        `;
-        isCarregandoFavoritos = false;
-        return;
-      }
-
-      // 1. Consulte a tabela 'curtidas' no Supabase para o user_email do usuário logado
-      const { data: curtidas, error: errCurtidas } = await supabase
-        .from('curtidas')
-        .select('torneio_id')
-        .ilike('user_email', userEmail);
-
-      if (errCurtidas) {
-        console.error('Erro ao consultar curtidas do usuário:', errCurtidas);
-      }
-
-      const arrayDeIdsTorneios = [...new Set((curtidas || []).map(c => c.torneio_id).filter(Boolean))];
-
-      // Atualiza badge de favoritos na aba
-      const badgeFavoritos = document.getElementById('badgeNavFavoritos');
-      if (badgeFavoritos) {
-        if (arrayDeIdsTorneios.length > 0) {
-          badgeFavoritos.textContent = String(arrayDeIdsTorneios.length);
-          badgeFavoritos.style.display = 'inline-flex';
-        } else {
-          badgeFavoritos.style.display = 'none';
+      // Ids curtidos (mais recentes primeiro), lidos uma vez; os torneios vêm de 12 em 12
+      let ids = null;
+      const lista = criarListaPaginada({
+        grid: listaEl,
+        buscarPagina: async (offset, limite) => {
+          if (!userEmail) return { itens: [], total: 0 };
+          if (offset === 0 || !ids) {
+            const { data: curtidas, error: errCurtidas } = await supabase
+              .from('curtidas')
+              .select('torneio_id')
+              .ilike('user_email', emailParaIlike(userEmail))
+              .order('created_at', { ascending: false });
+            if (errCurtidas) throw errCurtidas;
+            ids = [...new Set((curtidas || []).map(c => c.torneio_id).filter(Boolean).map(String))];
+          }
+          // Pula favoritos de torneios que já foram apagados
+          const itens = [];
+          let pos = offset;
+          while (pos < ids.length && itens.length === 0) {
+            const fatia = ids.slice(pos, pos + limite);
+            const { data, error } = await supabase
+              .from('torneios')
+              .select(COLUNAS_CARD_TORNEIO)
+              .in('id', fatia);
+            if (error) throw error;
+            const porId = new Map((data || []).map(t => [String(t.id), t]));
+            fatia.forEach(id => { if (porId.has(id)) itens.push(porId.get(id)); });
+            pos += fatia.length;
+          }
+          return { itens, total: ids.length, avancar: pos - offset };
+        },
+        renderItem: t => renderCardTorneio(normalizarTorneioCard(t), false),
+        renderVazio: () => VAZIO_FAVORITOS,
+        renderErro: () => estadoErroTorneios('Não foi possível carregar os favoritos'),
+        aoTotal: (total) => {
+          if (!badgeFavoritos) return;
+          if (Number.isFinite(total) && total > 0) {
+            badgeFavoritos.textContent = String(total);
+            badgeFavoritos.style.display = 'inline-flex';
+          } else {
+            badgeFavoritos.style.display = 'none';
+          }
         }
-      }
-
-      // Se lista vazia, exiba mensagem informativa
-      if (arrayDeIdsTorneios.length === 0) {
-        dadosTorneiosFavoritos = [];
-        listaEl.innerHTML = `
-          <div class="empty-state-torneios">
-            <div class="empty-state-icon-box" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08);">
-              <i class="fa-solid fa-heart-crack"></i>
-            </div>
-            <h3 class="empty-state-title">Nenhum torneio favoritado</h3>
-            <p class="empty-state-desc">
-              Você ainda não favoritou nenhum torneio. Clique no coração de um torneio para salvá-lo aqui!
-            </p>
-            <a href="/pagina_inicial/torneios.html" class="btn-perfil-empty-cta">
-              <i class="fa-solid fa-compass"></i> Explorar Torneios
-            </a>
-          </div>
-        `;
-        isCarregandoFavoritos = false;
-        return;
-      }
-
-      // 2. Recupere os torneios correspondentes na tabela 'torneios' (.in('id', arrayDeIdsTorneios))
-      const { data: torneiosData, error: errTorneios } = await supabase
-        .from('torneios')
-        .select(COLUNAS_CARD_TORNEIO)
-        .in('id', arrayDeIdsTorneios);
-
-      if (errTorneios) {
-        console.error('Erro ao buscar torneios favoritados:', errTorneios);
-        throw errTorneios;
-      }
-
-      const lista = (torneiosData || []).map(t => ({
-        id: t.id,
-        nome: t.nome || 'Torneio sem nome',
-        jogo: t.jogo || 'Competitivo',
-        data: t.data || 'A definir',
-        formato: t.formato || 'Mata-mata',
-        vagas: t.vagas || 'Sem limite',
-        banner: t.banner || '/images/cerradocup.jpg',
-        status: t.status || 'Inscrições abertas',
-        statusClass: t.statusClass || 'status-aberto',
-        ao_vivo: Boolean(t.ao_vivo),
-        link: t.link || `/torneio/custom.html?id=${encodeURIComponent(t.id)}`,
-        criadorEmail: t.criadorEmail
-      }));
-
-      dadosTorneiosFavoritos = lista;
-
-      if (lista.length === 0) {
-        listaEl.innerHTML = `
-          <div class="empty-state-torneios">
-            <div class="empty-state-icon-box" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08);">
-              <i class="fa-solid fa-heart-crack"></i>
-            </div>
-            <h3 class="empty-state-title">Nenhum torneio favoritado</h3>
-            <p class="empty-state-desc">
-              Você ainda não favoritou nenhum torneio. Clique no coração de um torneio para salvá-lo aqui!
-            </p>
-            <a href="/pagina_inicial/torneios.html" class="btn-perfil-empty-cta">
-              <i class="fa-solid fa-compass"></i> Explorar Torneios
-            </a>
-          </div>
-        `;
-      } else {
-        listaEl.innerHTML = lista.map(t => renderCardTorneio(t, false)).join('');
-      }
+      });
+      favoritosCarregados = await lista.carregar();
     } catch (err) {
       console.error('Erro em carregarTorneiosFavoritos:', err);
-      listaEl.innerHTML = `
-        <div class="empty-state-torneios">
-          <div class="empty-state-icon-box" style="border-color: #ef4444; color: #ef4444;">
-            <i class="fa-solid fa-triangle-exclamation"></i>
-          </div>
-          <h3 class="empty-state-title">Não foi possível carregar os favoritos</h3>
-          <p class="empty-state-desc">Você ainda não favoritou nenhum torneio. Clique no coração de um torneio para salvá-lo aqui!</p>
-          <button type="button" class="btn-perfil-empty-cta" onclick="window.carregarTorneiosFavoritos(true)">
-            <i class="fa-solid fa-arrow-rotate-right"></i> Tentar novamente
-          </button>
-        </div>
-      `;
+      mostrarErroInicial(listaEl, 'Não foi possível carregar os favoritos', carregarTorneiosFavoritos);
     } finally {
       isCarregandoFavoritos = false;
-      listaEl.removeAttribute('aria-busy');
+      listaEl.setAttribute('aria-busy', 'false');
     }
   }
 
   window.carregarTorneiosFavoritos = carregarTorneiosFavoritos;
 
-  // Consulta torneios organizados pelo dono do perfil no Supabase
-  async function consultarTorneiosCriados(targetUser) {
-    if (!targetUser) return [];
-    const targetEmail = (targetUser.email || '').trim().toLowerCase();
-    const targetId = targetUser.id ? String(targetUser.id) : null;
-    let criadosDb = [];
-    const supabase = await getSupabase();
-    if (supabase && (targetEmail || targetId)) {
-      // 1. Consulta na tabela 'torneios' por criadorEmail
-      try {
-        if (targetEmail) {
-          const { data, error } = await supabase
-            .from('torneios')
-            .select(COLUNAS_CARD_TORNEIO)
-            .ilike('criadorEmail', targetEmail)
-            .order('created_at', { ascending: false });
-          if (!error && Array.isArray(data)) {
-            criadosDb.push(...data);
-          } else if (error) {
-          }
-        }
-      } catch (errEmail) {
-      }
-      // 2. Fallback complementar por criador_id se disponível
-      if (criadosDb.length === 0 && targetId) {
-        try {
-          const { data: idData } = await supabase
-            .from('torneios')
-            .select(COLUNAS_CARD_TORNEIO)
-            .eq('criador_id', targetId)
-            .order('created_at', { ascending: false });
-          if (Array.isArray(idData)) {
-            idData.forEach(d => {
-              if (!criadosDb.some(x => String(x.id) === String(d.id))) {
-                criadosDb.push(d);
-              }
-            });
-          }
-        } catch (errId) {}
-      }
-    }
+  // --------- TORNEIOS CRIADOS PELO DONO DO PERFIL ---------
+  let criadosCarregados = false;
 
-    return criadosDb.map(t => ({
-      id: t.id,
-      nome: t.nome || 'Torneio sem nome',
-      jogo: t.jogo || 'Competitivo',
-      data: t.data || 'A definir',
-      formato: t.formato || 'Mata-mata',
-      vagas: t.vagas || 'Sem limite',
-      banner: t.banner || '/images/cerradocup.jpg',
-      status: t.status || 'Inscrições abertas',
-      statusClass: t.statusClass || 'status-aberto',
-      ao_vivo: Boolean(t.ao_vivo),
-      link: t.link || `/torneio/custom.html?id=${encodeURIComponent(t.id)}`
-    }));
-  }
-
-  async function carregarTorneiosCriadosEAtualizarUI(forceReload = false) {
-    if (!listaTorneiosCriadosEl) return;
-    if (isCarregandoCriados) return;
-    if (dadosTorneiosCriados !== null && !forceReload) {
-      atualizarBadgeTorneiosCriados(dadosTorneiosCriados.length);
-      return;
-    }
-
-    isCarregandoCriados = true;
-    listaTorneiosCriadosEl.setAttribute('aria-busy', 'true');
-    listaTorneiosCriadosEl.innerHTML = `
-      <div class="card-torneio skeleton-card" aria-hidden="true">
-        <div class="skeleton-shimmer skeleton-card-img"></div>
-        <div class="card-info">
-          <div class="skeleton-shimmer skeleton-card-line title"></div>
-          <div class="skeleton-shimmer skeleton-card-line short"></div>
-          <div class="skeleton-shimmer skeleton-card-btn"></div>
-        </div>
-      </div>
-      <div class="card-torneio skeleton-card" aria-hidden="true">
-        <div class="skeleton-shimmer skeleton-card-img"></div>
-        <div class="card-info">
-          <div class="skeleton-shimmer skeleton-card-line title"></div>
-          <div class="skeleton-shimmer skeleton-card-line short"></div>
-          <div class="skeleton-shimmer skeleton-card-btn"></div>
-        </div>
-      </div>
-    `;
-
-    try {
-      const lista = await consultarTorneiosCriados(user);
-      dadosTorneiosCriados = lista;
-      atualizarBadgeTorneiosCriados(lista.length);
-
-      if (lista.length === 0) {
-        if (isOwner) {
-          listaTorneiosCriadosEl.innerHTML = `
+  function vazioTorneiosCriados() {
+    if (isOwner) {
+      return `
             <div class="empty-state-torneios">
               <div class="empty-state-icon-box">
                 <i class="fa-solid fa-trophy"></i>
@@ -2650,9 +2555,9 @@ function normalizeText(str) {
               </a>
             </div>
           `;
-        } else {
-          const nomeDono = user.nome || 'Este organizador';
-          listaTorneiosCriadosEl.innerHTML = `
+    }
+    const nomeDono = user.nome || 'Este organizador';
+    return `
             <div class="empty-state-torneios">
               <div class="empty-state-icon-box">
                 <i class="fa-solid fa-trophy"></i>
@@ -2666,23 +2571,48 @@ function normalizeText(str) {
               </a>
             </div>
           `;
-        }
-      } else {
-        listaTorneiosCriadosEl.innerHTML = lista.map(t => renderCardTorneio(t, isOwner)).join('');
-      }
+  }
+
+  async function carregarTorneiosCriadosEAtualizarUI(forceReload = false) {
+    if (!listaTorneiosCriadosEl) return;
+    if (isCarregandoCriados) return;
+    if (criadosCarregados && !forceReload) return;
+
+    isCarregandoCriados = true;
+    listaTorneiosCriadosEl.setAttribute('aria-busy', 'true');
+    listaTorneiosCriadosEl.innerHTML = SKELETON_TORNEIOS;
+
+    try {
+      const { criarListaPaginada, emailParaIlike } = await carregarModuloLista();
+      const supabase = await getSupabase();
+      if (!supabase) throw new Error('Supabase indisponível');
+      // Só por criadorEmail: a tabela torneios não tem coluna de id do criador
+      const email = emailParaIlike(user && user.email);
+
+      const lista = criarListaPaginada({
+        grid: listaTorneiosCriadosEl,
+        buscarPagina: async (offset, limite) => {
+          if (!email) return { itens: [], total: 0 };
+          const { data, error, count } = await supabase
+            .from('torneios')
+            .select(COLUNAS_CARD_TORNEIO, { count: offset === 0 ? 'exact' : undefined })
+            .ilike('criadorEmail', email)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: true })
+            .range(offset, offset + limite - 1);
+          if (error) throw error;
+          return { itens: data || [], total: offset === 0 ? count : undefined };
+        },
+        renderItem: t => renderCardTorneio(normalizarTorneioCard(t), isOwner),
+        renderVazio: vazioTorneiosCriados,
+        renderErro: () => estadoErroTorneios('Não foi possível carregar os torneios'),
+        aoTotal: (total) => atualizarBadgeTorneiosCriados(Number.isFinite(total) ? total : '–')
+      });
+      criadosCarregados = await lista.carregar();
     } catch (err) {
-      listaTorneiosCriadosEl.innerHTML = `
-        <div class="empty-state-torneios">
-          <div class="empty-state-icon-box" style="border-color: #ef4444; color: #ef4444;">
-            <i class="fa-solid fa-triangle-exclamation"></i>
-          </div>
-          <h3 class="empty-state-title">Não foi possível carregar os torneios</h3>
-          <p class="empty-state-desc">Verifique sua conexão ou tente novamente mais tarde.</p>
-          <a href="/pagina_inicial/torneios.html" class="btn-perfil-empty-cta">
-            <i class="fa-solid fa-compass"></i> Explorar Torneios
-          </a>
-        </div>
-      `;
+      console.error('Erro ao carregar torneios criados:', err);
+      atualizarBadgeTorneiosCriados('–');
+      mostrarErroInicial(listaTorneiosCriadosEl, 'Não foi possível carregar os torneios', carregarTorneiosCriadosEAtualizarUI);
     } finally {
       listaTorneiosCriadosEl.setAttribute('aria-busy', 'false');
       isCarregandoCriados = false;

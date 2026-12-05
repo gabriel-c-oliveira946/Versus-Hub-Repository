@@ -1,5 +1,6 @@
 // /perfil/js/perfil-publico.js
 import { supabase, aplicarNomePlano, carregarExtrasPlano, ligarBannerPerfil } from '/supabaseClient.js';
+import { criarListaPaginada, COLUNAS_TORNEIOS_PERFIL, emailParaIlike, linkSeguroTorneio } from '/perfil/js/lista-paginada.js';
 
 function safeNum(val) {
   if (val === null || val === undefined || val === '') return 0;
@@ -355,70 +356,8 @@ async function renderPublicProfile(userData) {
   // 5. Pontuação Global e Ranking do Usuário
   await updatePublicUserRankingDisplay(userData, stats);
 
-  // 5.5 Torneios Criados pelo Jogador / Organizador
-  const tournamentsGrid = document.getElementById('publicTournamentsGrid');
-  const countBadge = document.getElementById('publicTournamentsCountBadge');
-  if (tournamentsGrid) {
-    try {
-      const userEmail = (userData.email || '').toLowerCase().trim();
-      let createdTournaments = [];
-      if (userEmail) {
-        const { data, error } = await supabase
-          .from('torneios')
-          .select('id, nome, jogo, status, statusClass, data, banner, vagas, tipo, modalidade, formato, regras, organizador_id, criadorEmail, criador_email, created_at')
-          .ilike('criadorEmail', userEmail)
-          .order('created_at', { ascending: false });
-
-        if (!error && Array.isArray(data)) {
-          createdTournaments = data;
-        }
-      }
-
-      if (countBadge) {
-        countBadge.textContent = String(createdTournaments.length);
-      }
-
-      if (createdTournaments.length === 0) {
-        tournamentsGrid.innerHTML = `
-          <div style="grid-column: 1 / -1; background: #111116; border: 1px solid #2a2a38; border-radius: 14px; padding: 36px 20px; text-align: center; color: #9ca3af;">
-            <i class="fa-solid fa-trophy" style="font-size: 32px; color: #4b5563; margin-bottom: 12px; display: block;"></i>
-            <h4 style="color: #ffffff; margin: 0 0 6px; font-size: 15px;">Nenhum torneio criado ainda</h4>
-            <p style="margin: 0; font-size: 13px;">Este jogador ainda não organizou nenhum campeonato público no VersusHub.</p>
-          </div>
-        `;
-      } else {
-        tournamentsGrid.innerHTML = createdTournaments.map(t => {
-          const isLive = t.ao_vivo === true || (t.status && t.status.toLowerCase().includes('vivo'));
-          let statusBadgeClass = t.statusClass || 'status-aberto';
-          let statusText = t.status || 'Inscrições abertas';
-          if (isLive) {
-            statusBadgeClass = 'status-andamento';
-            statusText = '<i class="fa-solid fa-tower-broadcast"></i> Ao Vivo';
-          }
-          const link = t.link || ('/torneio/custom.html?id=' + encodeURIComponent(t.id));
-          return `
-            <article class="card-torneio-publico">
-              <div class="card-torneio-publico-banner">
-                <img referrerpolicy="no-referrer" src="${t.banner || '/images/cerradocup.jpg'}" alt="${t.nome || ''}" onerror="this.src='/images/cerradocup.jpg'">
-                <span class="card-torneio-publico-badge ${statusBadgeClass}">${statusText}</span>
-              </div>
-              <div class="card-torneio-publico-info">
-                <h3 class="card-torneio-publico-title">${t.nome || 'Torneio'}</h3>
-                <div class="card-torneio-publico-meta">
-                  <span><i class="fa-solid fa-gamepad"></i> ${t.jogo || 'Competitivo'}</span>
-                  <span><i class="fa-regular fa-calendar"></i> ${t.data || 'A definir'}</span>
-                </div>
-                <a href="${link}" class="btn-card-torneio-publico">
-                  <i class="fa-solid fa-arrow-up-right-from-square"></i> Ver Detalhes
-                </a>
-              </div>
-            </article>
-          `;
-        }).join('');
-      }
-    } catch (errTorn) {
-    }
-  }
+  // 5.5 Torneios Criados pelo Jogador / Organizador (12 por vez)
+  carregarTorneiosCriadosPublico(userData);
 
   // 5.6 Controle de Abas no Perfil Público: "Torneios do Jogador" e "Equipes do Jogador"
   setupPublicTabs();
@@ -461,6 +400,82 @@ async function renderPublicProfile(userData) {
   } else if (ownerActions) {
     ownerActions.style.display = 'none';
   }
+}
+
+// Torneios criados pelo dono do perfil: 12 por vez, com "Carregar mais".
+// Se a consulta falhar, mostra o erro com "Tentar novamente" (e não "nenhum torneio").
+function cardTorneioCriadoPublico(t) {
+  const aoVivo = typeof t.status === 'string' && t.status.toLowerCase().includes('vivo');
+  const classeStatus = aoVivo ? 'status-andamento' : (/^[\w-]+$/.test(t.statusClass || '') ? t.statusClass : 'status-aberto');
+  const textoStatus = aoVivo
+    ? '<i class="fa-solid fa-tower-broadcast"></i> Ao Vivo'
+    : escapeHtml(t.status || 'Inscrições abertas');
+  return `
+    <article class="card-torneio-publico">
+      <div class="card-torneio-publico-banner">
+        <img referrerpolicy="no-referrer" loading="lazy" src="${escapeHtml(t.banner || '/images/cerradocup.jpg')}" alt="${escapeHtml(t.nome || '')}" onerror="this.onerror=null;this.src='/images/cerradocup.jpg'">
+        <span class="card-torneio-publico-badge ${classeStatus}">${textoStatus}</span>
+      </div>
+      <div class="card-torneio-publico-info">
+        <h3 class="card-torneio-publico-title">${escapeHtml(t.nome || 'Torneio')}</h3>
+        <div class="card-torneio-publico-meta">
+          <span><i class="fa-solid fa-gamepad"></i> ${escapeHtml(t.jogo || 'Competitivo')}</span>
+          <span><i class="fa-regular fa-calendar"></i> ${escapeHtml(t.data || 'A definir')}</span>
+        </div>
+        <a href="${escapeHtml(linkSeguroTorneio(t))}" class="btn-card-torneio-publico">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> Ver Detalhes
+        </a>
+      </div>
+    </article>
+  `;
+}
+
+function carregarTorneiosCriadosPublico(userData) {
+  const grid = document.getElementById('publicTournamentsGrid');
+  if (!grid) return;
+  const countBadge = document.getElementById('publicTournamentsCountBadge');
+  const email = emailParaIlike(userData?.email);
+
+  const lista = criarListaPaginada({
+    grid,
+    buscarPagina: async (offset, limite) => {
+      if (!email) return { itens: [], total: 0 };
+      const { data, error, count } = await supabase
+        .from('torneios')
+        .select(COLUNAS_TORNEIOS_PERFIL, { count: offset === 0 ? 'exact' : undefined })
+        .ilike('criadorEmail', email)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(offset, offset + limite - 1);
+      if (error) throw error;
+      return { itens: data || [], total: offset === 0 ? count : undefined };
+    },
+    renderItem: cardTorneioCriadoPublico,
+    renderVazio: () => `
+      <div style="grid-column: 1 / -1; background: #111116; border: 1px solid #2a2a38; border-radius: 14px; padding: 36px 20px; text-align: center; color: #9ca3af;">
+        <i class="fa-solid fa-trophy" style="font-size: 32px; color: #4b5563; margin-bottom: 12px; display: block;"></i>
+        <h4 style="color: #ffffff; margin: 0 0 6px; font-size: 15px;">Nenhum torneio criado ainda</h4>
+        <p style="margin: 0; font-size: 13px;">Este jogador ainda não organizou nenhum campeonato público no VersusHub.</p>
+      </div>
+    `,
+    renderErro: () => `
+      <div role="alert" style="grid-column: 1 / -1; background: #111116; border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 14px; padding: 36px 20px; text-align: center; color: #9ca3af;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 30px; color: #ef4444; margin-bottom: 12px; display: block;"></i>
+        <h4 style="color: #ffffff; margin: 0 0 6px; font-size: 15px;">Não foi possível carregar os torneios</h4>
+        <p style="margin: 0 0 16px; font-size: 13px;">Verifique sua conexão e tente de novo.</p>
+        <button type="button" class="vh-btn-carregar-mais" data-tentar-novamente>
+          <i class="fa-solid fa-arrow-rotate-right" aria-hidden="true"></i> Tentar novamente
+        </button>
+      </div>
+    `,
+    aoTotal: (total) => {
+      // total só vem na primeira página; nas seguintes o contador fica como está
+      if (!countBadge) return;
+      if (total === null) countBadge.textContent = '–';
+      else if (Number.isFinite(total)) countBadge.textContent = String(total);
+    }
+  });
+  lista.carregar();
 }
 
 // Gerencia as abas públicas: "Torneios do Jogador" e "Equipes do Jogador"
@@ -981,7 +996,7 @@ async function carregarTorneiosFavoritosPublico(userData) {
     }
 
     grid.innerHTML = torneios.map(t => {
-      const isLive = t.ao_vivo === true || (t.status && t.status.toLowerCase().includes('vivo'));
+      const isLive = Boolean(t.status && t.status.toLowerCase().includes('vivo'));
       let statusBadgeClass = t.statusClass || 'status-aberto';
       let statusText = t.status || 'Inscrições abertas';
       if (isLive) {

@@ -76,7 +76,7 @@ async function buscarTorneios(m, padrao, sinal) {
   if (usarViewTorneios) {
     const { data, error } = await m.supabase
       .from('vw_torneios_destaque')
-      .select('id, nome, jogo, banner, organizador_nome, plano, cor_nome')
+      .select('id, nome, jogo, banner, "criadorEmail", organizador_nome, plano, cor_nome')
       .or(`nome.ilike.%${padrao}%,jogo.ilike.%${padrao}%`)
       .order('ordem_plano', { ascending: true })
       .order('created_at', { ascending: false })
@@ -274,20 +274,39 @@ export function iniciarBuscaHeader() {
       </a>`;
   }
 
-  function renderizar(termo, res, nomeComPlanoHTML) {
+  // Torneio com organizador: o item vira um <div role="option"> com o link do
+  // torneio cobrindo o item inteiro e o link do organizador por cima dele
+  // (um <a> não pode ficar dentro de outro <a>)
+  function linhaCompostaHTML(id, href, img, imgReserva, titulo, subtitulo) {
+    return `
+      <div class="vh-busca-item vh-busca-item--composto" role="option" id="${id}" data-href="${escapar(href)}" aria-selected="false">
+        <img class="vh-busca-miniatura" src="${escapar(img)}" alt="" loading="lazy" decoding="async"
+          referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${imgReserva}'">
+        <span class="vh-busca-textos">
+          <a class="vh-busca-titulo vh-busca-item-link" href="${escapar(href)}" tabindex="-1">${titulo}</a>
+          <span class="vh-busca-sub">${subtitulo}</span>
+        </span>
+      </div>`;
+  }
+
+  function renderizar(termo, res, nomeComPlanoHTML, nomeOrganizadorLinkHTML) {
     const grupos = [];
     let n = 0;
 
     if (res.torneios.length) {
       grupos.push(`<div class="vh-busca-grupo" role="group" aria-labelledby="vhBuscaGT"><p class="vh-busca-grupo-titulo" id="vhBuscaGT">Torneios</p>` +
         res.torneios.map(t => {
-          const org = t.organizador_nome
-            ? ` · ${nomeComPlanoHTML(t.organizador_nome, { plano: t.plano, cor: t.cor_nome })}`
-            : '';
-          return linhaHTML(`vhBuscaOp${n++}`, `/torneio/custom.html?id=${encodeURIComponent(t.id)}`,
-            urlImagem(t.banner, IMG_TORNEIO), IMG_TORNEIO,
-            `<span class="vh-busca-nome-simples">${escapar(t.nome || 'Torneio')}</span>`,
-            `${escapar(t.jogo || 'Jogo')}${org}`, false);
+          const href = `/torneio/custom.html?id=${encodeURIComponent(t.id)}`;
+          const titulo = `<span class="vh-busca-nome-simples">${escapar(t.nome || 'Torneio')}</span>`;
+          const jogo = escapar(t.jogo || 'Jogo');
+          const infoOrg = { plano: t.plano, cor: t.cor_nome };
+          // A view não traz o id do organizador: o link do perfil usa o e-mail
+          if (t.organizador_nome && t.criadorEmail && nomeOrganizadorLinkHTML) {
+            const org = nomeOrganizadorLinkHTML(t.organizador_nome, infoOrg, { email: t.criadorEmail }, { tabindex: -1 });
+            return linhaCompostaHTML(`vhBuscaOp${n++}`, href, urlImagem(t.banner, IMG_TORNEIO), IMG_TORNEIO, titulo, `${jogo} · ${org}`);
+          }
+          const org = t.organizador_nome ? ` · ${nomeComPlanoHTML(t.organizador_nome, infoOrg)}` : '';
+          return linhaHTML(`vhBuscaOp${n++}`, href, urlImagem(t.banner, IMG_TORNEIO), IMG_TORNEIO, titulo, `${jogo}${org}`, false);
         }).join('') + '</div>');
     }
 
@@ -375,7 +394,7 @@ export function iniciarBuscaHeader() {
       if (!res.erros) cache.set(chave, res); // só guarda buscas completas
     }
     if (termo !== ultimoTermo) return;
-    renderizar(termo, res, m.nomeComPlanoHTML);
+    renderizar(termo, res, m.nomeComPlanoHTML, m.nomeOrganizadorLinkHTML);
   }
 
   function agendarBusca(imediata = false) {
@@ -430,7 +449,7 @@ export function iniciarBuscaHeader() {
     } else if (ev.key === 'Enter') {
       ev.preventDefault();
       if (ativo >= 0 && itens[ativo] && !dropdown.hidden) {
-        window.location.href = itens[ativo].href;
+        window.location.href = itens[ativo].href || itens[ativo].dataset.href;
         return;
       }
       const termo = input.value.trim().slice(0, MAX_CARACTERES);

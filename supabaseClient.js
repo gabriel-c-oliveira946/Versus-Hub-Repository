@@ -409,6 +409,29 @@ export function nomeComPlanoHTML(nome, info = {}, { cortar = true, seloAntes = f
 }
 
 /**
+ * Link do perfil público: pelo id do usuário ou, se não houver id, pelo e-mail.
+ * Devolve '' quando não há nenhum dos dois.
+ */
+export function linkPerfilPublico({ id = '', email = '' } = {}) {
+  const chave = String(id || '').trim() || String(email || '').trim().toLowerCase();
+  return chave ? `/perfil/perfil-publico.html?id=${encodeURIComponent(chave)}` : '';
+}
+
+/**
+ * Nome do organizador (selo e cor iguais aos de nomeComPlanoHTML) dentro de um
+ * link para o perfil público. O clique no nome não chega ao card do torneio.
+ * opcoes.tabindex: use -1 dentro de listas navegadas pelas setas (busca).
+ */
+export function nomeOrganizadorLinkHTML(nome, info = {}, chaves = {}, opcoes = {}) {
+  const { tabindex, ...opcoesNome } = opcoes || {};
+  const nomeHtml = nomeComPlanoHTML(nome, info, opcoesNome);
+  const href = linkPerfilPublico(chaves);
+  if (!href) return nomeHtml;
+  const tab = Number.isInteger(tabindex) ? ` tabindex="${tabindex}"` : '';
+  return `<a class="vh-link-organizador" href="${escaparHtmlNome(href)}"${tab} onclick="event.stopPropagation()">${nomeHtml}</a>`;
+}
+
+/**
  * Troca o conteúdo do elemento pelo nome com selo e cor.
  */
 export function aplicarNomePlano(elemento, nome, info = {}, opcoes = {}) {
@@ -614,9 +637,9 @@ export async function preencherOrganizadoresCards(container = document) {
 
   const nomes = new Map();
   try {
-    const { data, error } = await supabase.from('usuarios').select('email, nome').in('email', emails);
+    const { data, error } = await supabase.from('usuarios').select('id, email, nome').in('email', emails);
     if (!error) (data || []).forEach(u => {
-      if (u.email && u.nome) nomes.set(String(u.email).toLowerCase().trim(), u.nome);
+      if (u.email && u.nome) nomes.set(String(u.email).toLowerCase().trim(), { nome: u.nome, id: u.id });
     });
   } catch (err) {
     console.warn('[VersusHub Planos] Não foi possível buscar os organizadores:', err?.message || err);
@@ -625,11 +648,11 @@ export async function preencherOrganizadoresCards(container = document) {
 
   linhas.forEach(el => {
     const email = String(el.dataset.email || '').toLowerCase().trim();
-    const nome = nomes.get(email);
-    if (!nome) return;
+    const organizador = nomes.get(email);
+    if (!organizador) return;
     el.textContent = 'Organizador: ';
     const forte = document.createElement('strong');
-    forte.innerHTML = nomeComPlanoHTML(nome, planos.get(email));
+    forte.innerHTML = nomeOrganizadorLinkHTML(organizador.nome, planos.get(email), { id: organizador.id, email });
     el.appendChild(forte);
     el.classList.add('vh-linha-nome');
     el.hidden = false;
@@ -642,6 +665,8 @@ if (typeof window !== 'undefined') {
   window.planoDoUsuario = planoDoUsuario;
   window.infoPlanoDoUsuario = infoPlanoDoUsuario;
   window.nomeComPlanoHTML = nomeComPlanoHTML;
+  window.nomeOrganizadorLinkHTML = nomeOrganizadorLinkHTML;
+  window.linkPerfilPublico = linkPerfilPublico;
   window.aplicarNomePlano = aplicarNomePlano;
   window.carregarExtrasPlano = carregarExtrasPlano;
   window.CORES_NOME_VH = CORES_NOME;

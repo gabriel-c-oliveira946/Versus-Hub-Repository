@@ -736,7 +736,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // torneios) a linha é preenchida depois por preencherOrganizadoresCards.
     let organizador = '';
     if (t.organizador_nome && typeof window.nomeComPlanoHTML === 'function') {
-      organizador = `<p class="data card-organizador vh-linha-nome">Organizador: <strong>${window.nomeComPlanoHTML(t.organizador_nome, { plano: t.plano, cor: t.cor_nome })}</strong></p>`;
+      // A view não traz o id do organizador: o link do perfil usa o e-mail
+      const infoOrg = { plano: t.plano, cor: t.cor_nome };
+      const nomeOrg = typeof window.nomeOrganizadorLinkHTML === 'function'
+        ? window.nomeOrganizadorLinkHTML(t.organizador_nome, infoOrg, { email: t.criadorEmail })
+        : window.nomeComPlanoHTML(t.organizador_nome, infoOrg);
+      organizador = `<p class="data card-organizador vh-linha-nome">Organizador: <strong>${nomeOrg}</strong></p>`;
     } else if (t.criadorEmail && origemGrid !== 'view') {
       organizador = `<p class="data card-organizador" data-email="${escapeHtml(t.criadorEmail)}" hidden></p>`;
     }
