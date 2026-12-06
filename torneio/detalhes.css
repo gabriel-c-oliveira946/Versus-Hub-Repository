@@ -1947,3 +1947,202 @@
     animation: none;
   }
 }
+
+/* ==============================================================================
+   PLAYER DA LIVE (YouTube) E MINI-PLAYER AO ROLAR (o JS fica em custom.js)
+   O mesmo .vh-live-frame vira o mini-player só com CSS (classe .is-mini), para
+   o iframe não ser recriado; o .vh-live-slot guarda a altura original.
+   ============================================================================== */
+.vh-live {
+  margin-bottom: 18px;
+}
+
+.vh-live-slot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  border: 2px solid #2c2c3b;
+  background: #0b0b10;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.vh-live-slot.is-vazio::before {
+  content: "Reproduzindo no mini-player";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vh-live-frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #000000;
+}
+
+.vh-live-video {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.vh-live-video iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.vh-live-mini-barra {
+  display: none;
+}
+
+.vh-live-frame.is-mini {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  width: 320px;
+  z-index: 990;
+  border: 1px solid #2c2c3b;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
+  animation: vhLiveMiniEntra 0.22s ease-out;
+}
+
+.vh-live-frame.is-mini .vh-live-video {
+  flex: none;
+  aspect-ratio: 16 / 9;
+}
+
+.vh-live-frame.is-mini .vh-live-mini-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  background: #141419;
+  border-bottom: 1px solid #2c2c3b;
+}
+
+.vh-live-mini-acoes {
+  display: flex;
+  gap: 6px;
+}
+
+.vh-live-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #2c2c3b;
+  border-radius: 8px;
+  background: #1c1c26;
+  color: #e5e7eb;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.vh-live-mini-btn:hover {
+  background: #262633;
+  border-color: #3a3a4d;
+}
+
+.vh-live-mini-btn:focus-visible,
+.vh-live-abrir:focus-visible {
+  outline: 2px solid #ff3e3e;
+  outline-offset: 2px;
+}
+
+.vh-live-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.vh-live-selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #f87171;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.vh-live-selo-mini {
+  padding: 2px 8px;
+  font-size: 10px;
+}
+
+.vh-live-ponto {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+  animation: vhLivePulsa 1.6s ease-in-out infinite;
+}
+
+.vh-live-abrir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #9ca3af;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.vh-live-abrir:hover {
+  color: #e5e7eb;
+  text-decoration: underline;
+}
+
+.vh-live-abrir i {
+  font-size: 11px;
+}
+
+@keyframes vhLiveMiniEntra {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes vhLivePulsa {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (max-width: 768px) {
+  .vh-live-frame.is-mini {
+    inset: auto 0 0 0;
+    width: 100%;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-live-frame.is-mini,
+  .vh-live-ponto {
+    animation: none;
+  }
+}

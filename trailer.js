@@ -30,8 +30,11 @@ export function planoTemTrailer(plano) {
  * Lê um link do YouTube (com ou sem https://) e devolve { id, tipo, url }, com
  * a url no formato que o banco aceita, ou null se não for um link aceito.
  * Aceita youtube.com/watch?v=, youtu.be/ e youtube.com/shorts/.
+ * Com { aceitarLive: true } também aceita youtube.com/live/ID (usado pelo player
+ * de transmissão da página do torneio; o campo do trailer não passa a opção,
+ * porque o banco não aceita esse formato em trailer_url).
  */
-export function lerLinkTrailer(texto) {
+export function lerLinkTrailer(texto, { aceitarLive = false } = {}) {
   let s = String(texto ?? '').trim();
   if (!s || /\s/.test(s) || s.length > 300) return null;
   if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
@@ -53,6 +56,9 @@ export function lerLinkTrailer(texto) {
     }
     if (partes.length === 2 && partes[0] === 'shorts' && ID_YOUTUBE.test(partes[1])) {
       return { id: partes[1], tipo: 'shorts', url: `https://www.youtube.com/shorts/${partes[1]}` };
+    }
+    if (aceitarLive && partes.length === 2 && partes[0] === 'live' && ID_YOUTUBE.test(partes[1])) {
+      return { id: partes[1], tipo: 'live', url: `https://www.youtube.com/live/${partes[1]}` };
     }
   }
   return null;

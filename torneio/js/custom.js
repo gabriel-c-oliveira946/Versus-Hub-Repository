@@ -1,6 +1,6 @@
 // /torneio/js/custom.js
 import { supabase, enviarNotificacao, imagemParaStorage, infoPlanoDoUsuario, nomeOrganizadorLinkHTML } from '/supabaseClient.js';
-import { prepararCampoTrailer, conferirCampoTrailer, salvarTrailerTorneio, mensagemErroTrailer, exibirTrailerTorneio } from '/trailer.js';
+import { prepararCampoTrailer, conferirCampoTrailer, salvarTrailerTorneio, mensagemErroTrailer, exibirTrailerTorneio, lerLinkTrailer } from '/trailer.js';
 import {
   carregarPartidasTorneio,
   renderizarChaveamentoVisual,
@@ -585,6 +585,129 @@ document.addEventListener('DOMContentLoaded', async () => {
     return '';
   }
 
+  // Player da live do YouTube na própria página. O iframe é criado uma vez por
+  // vídeo: as atualizações das partidas não o recriam (o vídeo não reinicia) e o
+  // mini-player só muda a posição do mesmo contêiner via CSS (mover o iframe no
+  // DOM recarregaria o vídeo). Assistir é grátis: não usa a regra de plano do trailer.
+  let playerLive = null;
+
+  function desmontarPlayerLive() {
+    if (!playerLive) return;
+    playerLive.observer?.disconnect();
+    playerLive.raiz.remove();
+    playerLive = null;
+  }
+
+  function montarPlayerLive(areaTransmissao, lido, linkOriginal) {
+    const raiz = document.createElement('section');
+    raiz.className = 'vh-live';
+    raiz.setAttribute('aria-label', 'Transmissão ao vivo');
+    raiz.innerHTML = `
+      <div class="vh-live-slot">
+        <div class="vh-live-frame">
+          <div class="vh-live-mini-barra">
+            <span class="vh-live-selo vh-live-selo-mini"><span class="vh-live-ponto" aria-hidden="true"></span>AO VIVO</span>
+            <div class="vh-live-mini-acoes">
+              <button type="button" class="vh-live-mini-btn" data-live-voltar aria-label="Voltar ao player"><i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i></button>
+              <button type="button" class="vh-live-mini-btn" data-live-fechar aria-label="Fechar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          <div class="vh-live-video"></div>
+        </div>
+      </div>
+      <div class="vh-live-info">
+        <span class="vh-live-selo"><span class="vh-live-ponto" aria-hidden="true"></span>AO VIVO</span>
+        <a class="vh-live-abrir" target="_blank" rel="noopener noreferrer">Abrir no YouTube <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+      </div>`;
+
+    const iframe = document.createElement('iframe');
+    iframe.src = `https://www.youtube-nocookie.com/embed/${lido.id}?autoplay=1&mute=1&rel=0`;
+    iframe.title = `Transmissão ao vivo: ${torneio.nome || 'torneio'}`;
+    iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    iframe.allowFullscreen = true;
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    raiz.querySelector('.vh-live-video').appendChild(iframe);
+    raiz.querySelector('.vh-live-abrir').href = linkOriginal;
+
+    areaTransmissao.appendChild(raiz);
+
+    const slot = raiz.querySelector('.vh-live-slot');
+    const frame = raiz.querySelector('.vh-live-frame');
+    const estado = { id: lido.id, raiz, observer: null, fechado: false };
+
+    const definirMini = (ativo) => {
+      frame.classList.toggle('is-mini', ativo);
+      // O slot guarda a altura do player enquanto o vídeo flutua (a página não pula)
+      slot.classList.toggle('is-vazio', ativo);
+    };
+
+    raiz.querySelector('[data-live-fechar]').addEventListener('click', () => {
+      estado.fechado = true;
+      definirMini(false);
+    });
+    raiz.querySelector('[data-live-voltar]').addEventListener('click', () => {
+      const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      slot.scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block: 'center' });
+    });
+
+    if ('IntersectionObserver' in window) {
+      estado.observer = new IntersectionObserver((entradas) => {
+        const entrada = entradas[entradas.length - 1];
+        if (entrada.isIntersecting) {
+          // Voltou para a tela: player normal, e o mini pode aparecer de novo depois
+          estado.fechado = false;
+          definirMini(false);
+        } else if (entrada.boundingClientRect.top < 0 && !estado.fechado) {
+          // Só vira mini depois que a pessoa rolou para além do player
+          definirMini(true);
+        }
+      }, { threshold: 0 });
+      estado.observer.observe(slot);
+    }
+
+    playerLive = estado;
+  }
+
+  function botaoTransmissaoExterna(linkAtivo) {
+    // Botão estilizado para assistir transmissão ao vivo
+    const btnTransmissao = document.createElement('a');
+    btnTransmissao.href = linkAtivo;
+    btnTransmissao.target = '_blank';
+    btnTransmissao.rel = 'noopener noreferrer';
+    btnTransmissao.id = 'btnAssistirTransmissao';
+    btnTransmissao.className = 'btn-transmissao-aovivo';
+    btnTransmissao.innerHTML = '<i class="fa-solid fa-play" style="margin-right: 8px;"></i> Assistir Transmissão Ao Vivo';
+
+    btnTransmissao.style.display = 'flex';
+    btnTransmissao.style.alignItems = 'center';
+    btnTransmissao.style.justifyContent = 'center';
+    btnTransmissao.style.gap = '10px';
+    btnTransmissao.style.width = '100%';
+    btnTransmissao.style.padding = '16px 20px';
+    btnTransmissao.style.marginBottom = '18px';
+    btnTransmissao.style.backgroundColor = '#ef4444';
+    btnTransmissao.style.color = '#ffffff';
+    btnTransmissao.style.fontWeight = '700';
+    btnTransmissao.style.fontSize = '15px';
+    btnTransmissao.style.textDecoration = 'none';
+    btnTransmissao.style.borderRadius = '10px';
+    btnTransmissao.style.boxShadow = '0 6px 20px rgba(239, 68, 68, 0.45)';
+    btnTransmissao.style.transition = 'all 0.2s ease-in-out';
+    btnTransmissao.style.boxSizing = 'border-box';
+    btnTransmissao.style.textAlign = 'center';
+
+    btnTransmissao.onmouseenter = () => {
+      btnTransmissao.style.backgroundColor = '#dc2626';
+      btnTransmissao.style.transform = 'translateY(-2px)';
+    };
+    btnTransmissao.onmouseleave = () => {
+      btnTransmissao.style.backgroundColor = '#ef4444';
+      btnTransmissao.style.transform = 'translateY(0)';
+    };
+
+    return btnTransmissao;
+  }
+
   // Renderiza Caixa de Transmissão Ao Vivo
   function atualizarPainelTransmissaoTopo(partidasLista = []) {
     const areaTransmissao = document.getElementById('areaTransmissao');
@@ -592,46 +715,27 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const linkAtivo = obterLinkLiveAtivo(partidasLista);
     temLinkTransmissaoValido = Boolean(linkAtivo);
-    areaTransmissao.innerHTML = '';
+    const liveYoutube = linkAtivo ? lerLinkTrailer(linkAtivo, { aceitarLive: true }) : null;
+
+    if (liveYoutube) {
+      if (playerLive && playerLive.id === liveYoutube.id && playerLive.raiz.isConnected) {
+        // Mesmo vídeo: mantém o iframe tocando, só atualiza o link externo
+        playerLive.raiz.querySelector('.vh-live-abrir').href = linkAtivo;
+      } else {
+        desmontarPlayerLive();
+        areaTransmissao.innerHTML = '';
+        montarPlayerLive(areaTransmissao, liveYoutube, linkAtivo);
+      }
+    } else {
+      desmontarPlayerLive();
+      areaTransmissao.innerHTML = '';
+    }
 
     if (linkAtivo) {
-      // 1. Botão estilizado para assistir transmissão ao vivo
-      const btnTransmissao = document.createElement('a');
-      btnTransmissao.href = linkAtivo;
-      btnTransmissao.target = '_blank';
-      btnTransmissao.rel = 'noopener noreferrer';
-      btnTransmissao.id = 'btnAssistirTransmissao';
-      btnTransmissao.className = 'btn-transmissao-aovivo';
-      btnTransmissao.innerHTML = '<i class="fa-solid fa-play" style="margin-right: 8px;"></i> Assistir Transmissão Ao Vivo';
-
-      btnTransmissao.style.display = 'flex';
-      btnTransmissao.style.alignItems = 'center';
-      btnTransmissao.style.justifyContent = 'center';
-      btnTransmissao.style.gap = '10px';
-      btnTransmissao.style.width = '100%';
-      btnTransmissao.style.padding = '16px 20px';
-      btnTransmissao.style.marginBottom = '18px';
-      btnTransmissao.style.backgroundColor = '#ef4444';
-      btnTransmissao.style.color = '#ffffff';
-      btnTransmissao.style.fontWeight = '700';
-      btnTransmissao.style.fontSize = '15px';
-      btnTransmissao.style.textDecoration = 'none';
-      btnTransmissao.style.borderRadius = '10px';
-      btnTransmissao.style.boxShadow = '0 6px 20px rgba(239, 68, 68, 0.45)';
-      btnTransmissao.style.transition = 'all 0.2s ease-in-out';
-      btnTransmissao.style.boxSizing = 'border-box';
-      btnTransmissao.style.textAlign = 'center';
-
-      btnTransmissao.onmouseenter = () => {
-        btnTransmissao.style.backgroundColor = '#dc2626';
-        btnTransmissao.style.transform = 'translateY(-2px)';
-      };
-      btnTransmissao.onmouseleave = () => {
-        btnTransmissao.style.backgroundColor = '#ef4444';
-        btnTransmissao.style.transform = 'translateY(0)';
-      };
-
-      areaTransmissao.appendChild(btnTransmissao);
+      if (!liveYoutube) {
+        // Twitch, Kick e outros: botão que abre a transmissão em nova aba
+        areaTransmissao.appendChild(botaoTransmissaoExterna(linkAtivo));
+      }
 
       // Status badge para "Ao Vivo"
       if (detStatusBadge && torneio.status !== 'Encerrado') {
