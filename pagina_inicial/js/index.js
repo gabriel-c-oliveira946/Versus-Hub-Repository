@@ -632,32 +632,35 @@ document.addEventListener('DOMContentLoaded', () => {
         );
         let statusTexto = t.status || 'Inscrições abertas';
 
-        if (t.ao_vivo === true || t.transmissao_status === 'ao_vivo' || (t.status && t.status.toLowerCase().includes('ao vivo'))) {
-          statusTexto = "Ao Vivo <i class='fa-solid fa-tower-broadcast' style='margin-left: 4px;'></i>";
-          statusClass = 'status-andamento';
+        const aoVivo = t.ao_vivo === true || t.transmissao_status === 'ao_vivo' || (t.status && t.status.toLowerCase().includes('ao vivo'));
+        if (aoVivo) {
+          statusTexto = '<span class="vh-card-ponto" aria-hidden="true"></span>Ao Vivo';
+          statusClass = 'status-andamento is-ao-vivo';
+        } else {
+          statusTexto = escapeHtml(statusTexto);
         }
 
         const nomeSeguro = escapeHtml(t.nome || 'Torneio');
         const jogoSeguro = escapeHtml(t.jogo || 'Geral');
-        const catSegura = (t.categoria || 'Competitivo').toUpperCase();
-        const platSegura = (t.plataforma || 'Multi').toUpperCase();
+        const dataSegura = escapeHtml(String(t.data || '').replace(/^\s*início:\s*/i, '').trim() || 'Em breve');
 
+        // Card inteiro clicável: o link do título cobre o card (::after em estilos.css)
         return `
-          <article class="card-torneio"
-            data-id="${t.id}"
+          <article class="card-torneio vh-card"
+            data-id="${escapeHtml(t.id)}"
             data-nome="${nomeSeguro}"
             data-jogo="${jogoSeguro}"
-            data-categoria="${t.categoria || ''}"
-            data-plataforma="${t.plataforma || ''}"
-            data-status="${t.status || ''}">
-            
-            <img referrerpolicy="no-referrer" src="${banner}" alt="${nomeSeguro}" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
+            data-categoria="${escapeHtml(t.categoria || '')}"
+            data-plataforma="${escapeHtml(t.plataforma || '')}"
+            data-status="${escapeHtml(t.status || '')}">
+
+            <div class="vh-card-midia">
+              <img referrerpolicy="no-referrer" src="${escapeHtml(banner)}" alt="" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
+              <span class="status vh-card-status ${escapeHtml(statusClass)}">${statusTexto}</span>
+            </div>
             <div class="card-info">
-              <h2>${nomeSeguro}</h2>
-              <p class="jogo">Jogo: ${jogoSeguro} • ${catSegura} • ${platSegura}</p>
-              <p class="data">Início: ${t.data || 'Em breve'}</p>
-              <p class="status ${statusClass}">${statusTexto}</p>
-              <a href="${link}"><button class="btn-detalhes">Ver detalhes</button></a>
+              <h2><a class="vh-card-link" href="${escapeHtml(link)}">${nomeSeguro}</a></h2>
+              <p class="vh-card-meta">${jogoSeguro} • ${dataSegura}</p>
             </div>
           </article>
         `;

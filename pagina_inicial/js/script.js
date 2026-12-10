@@ -718,36 +718,23 @@ document.addEventListener('DOMContentLoaded', () => {
     );
     let statusTexto = escapeHtml(t.status || 'Inscrições abertas');
 
-    if (t.ao_vivo === true || t.transmissao_status === 'ao_vivo' || (t.status && t.status.toLowerCase().includes('ao vivo'))) {
-      statusTexto = "Ao Vivo <i class='fa-solid fa-tower-broadcast' style='margin-left: 4px;'></i>";
-      statusClass = 'status-andamento';
+    const aoVivo = t.ao_vivo === true || t.transmissao_status === 'ao_vivo' || (t.status && t.status.toLowerCase().includes('ao vivo'));
+    if (aoVivo) {
+      statusTexto = '<span class="vh-card-ponto" aria-hidden="true"></span>Ao Vivo';
+      statusClass = 'status-andamento is-ao-vivo';
     }
 
     const nomeSeguro = escapeHtml(t.nome || 'Torneio');
     const jogoSeguro = escapeHtml(t.jogo || 'Geral');
-    const catSegura = escapeHtml((t.categoria || 'Competitivo').toUpperCase());
-    const platSegura = escapeHtml((t.plataforma || 'Multi').toUpperCase());
+    const dataSegura = escapeHtml(String(t.data || '').replace(/^\s*início:\s*/i, '').trim() || 'Em breve');
 
     if (window.setCachedImage && t.banner) {
       window.setCachedImage(`torneio_banner_${t.id}`, t.banner);
     }
 
-    // Organizador: a view já traz nome, plano e cor; na reserva (tabela
-    // torneios) a linha é preenchida depois por preencherOrganizadoresCards.
-    let organizador = '';
-    if (t.organizador_nome && typeof window.nomeComPlanoHTML === 'function') {
-      // A view não traz o id do organizador: o link do perfil usa o e-mail
-      const infoOrg = { plano: t.plano, cor: t.cor_nome };
-      const nomeOrg = typeof window.nomeOrganizadorLinkHTML === 'function'
-        ? window.nomeOrganizadorLinkHTML(t.organizador_nome, infoOrg, { email: t.criadorEmail })
-        : window.nomeComPlanoHTML(t.organizador_nome, infoOrg);
-      organizador = `<p class="data card-organizador vh-linha-nome">Organizador: <strong>${nomeOrg}</strong></p>`;
-    } else if (t.criadorEmail && origemGrid !== 'view') {
-      organizador = `<p class="data card-organizador" data-email="${escapeHtml(t.criadorEmail)}" hidden></p>`;
-    }
-
+    // Card inteiro clicável: o link do título cobre o card (::after em estilos.css)
     return `
-      <article class="card-torneio"
+      <article class="card-torneio vh-card"
         data-id="${escapeHtml(t.id)}"
         data-nome="${nomeSeguro}"
         data-jogo="${jogoSeguro}"
@@ -755,14 +742,13 @@ document.addEventListener('DOMContentLoaded', () => {
         data-plataforma="${escapeHtml(t.plataforma || '')}"
         data-status="${escapeHtml(t.status || '')}">
 
-        <img referrerpolicy="no-referrer" src="${escapeHtml(banner)}" alt="${nomeSeguro}" loading="lazy" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
+        <div class="vh-card-midia">
+          <img referrerpolicy="no-referrer" src="${escapeHtml(banner)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
+          <span class="status vh-card-status ${escapeHtml(statusClass)}">${statusTexto}</span>
+        </div>
         <div class="card-info">
-          <h2>${nomeSeguro}</h2>
-          <p class="jogo">Jogo: ${jogoSeguro} • ${catSegura} • ${platSegura}</p>
-          <p class="data">Início: ${escapeHtml(t.data || 'Em breve')}</p>
-          ${organizador}
-          <p class="status ${escapeHtml(statusClass)}">${statusTexto}</p>
-          <a href="${link}"><button class="btn-detalhes">Ver detalhes</button></a>
+          <h2><a class="vh-card-link" href="${escapeHtml(link)}">${nomeSeguro}</a></h2>
+          <p class="vh-card-meta">${jogoSeguro} • ${dataSegura}</p>
         </div>
       </article>
     `;

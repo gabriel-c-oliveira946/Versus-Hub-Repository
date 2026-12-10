@@ -115,18 +115,21 @@ document.addEventListener('DOMContentLoaded', () => {
     );
     let statusTexto = escapeHtml(t.status || 'Inscrições abertas');
 
-    if (
+    const aoVivo =
       t.ao_vivo === true ||
       t.transmissao_status === 'ao_vivo' ||
-      (t.status && t.status.toLowerCase().includes('ao vivo'))
-    ) {
-      statusTexto = "Ao Vivo <i class='fa-solid fa-tower-broadcast'></i>";
-      statusClass = 'status-andamento';
+      (t.status && t.status.toLowerCase().includes('ao vivo'));
+    if (aoVivo) {
+      statusTexto = '<span class="vh-card-ponto" aria-hidden="true"></span>Ao Vivo';
+      statusClass = 'status-andamento is-ao-vivo';
     }
 
     const nome = escapeHtml(t.nome || 'Torneio');
+    const jogo = escapeHtml(t.jogo || 'Geral');
+    const data = escapeHtml(String(t.data || '').replace(/^\s*início:\s*/i, '').trim() || 'Em breve');
+    // Card inteiro clicável: o link do título cobre o card (::after em estilos.css)
     return `
-      <article class="card-torneio"
+      <article class="card-torneio vh-card"
         data-id="${escapeHtml(t.id)}"
         data-nome="${nome}"
         data-jogo="${escapeHtml(t.jogo || '')}"
@@ -134,14 +137,13 @@ document.addEventListener('DOMContentLoaded', () => {
         data-plataforma="${escapeHtml(t.plataforma || '')}"
         data-status="${escapeHtml(t.status || '')}">
 
-        <img referrerpolicy="no-referrer" src="${escapeHtml(banner)}" alt="${nome}" loading="lazy" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
+        <div class="vh-card-midia">
+          <img referrerpolicy="no-referrer" src="${escapeHtml(banner)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
+          <span class="status vh-card-status ${escapeHtml(statusClass)}">${statusTexto}</span>
+        </div>
         <div class="card-info">
-          <h2>${nome}</h2>
-          <p class="jogo">Jogo: ${escapeHtml(t.jogo || 'Geral')} • ${escapeHtml((t.categoria || 'Competitivo').toUpperCase())} • ${escapeHtml((t.plataforma || 'Multi').toUpperCase())}</p>
-          <p class="data">Início: ${escapeHtml(t.data || 'Em breve')}</p>
-          ${t.criadorEmail ? `<p class="data card-organizador" data-email="${escapeHtml(t.criadorEmail)}" hidden></p>` : ''}
-          <p class="status ${escapeHtml(statusClass)}">${statusTexto}</p>
-          <a href="${link}"><button class="btn-detalhes">Ver detalhes</button></a>
+          <h2><a class="vh-card-link" href="${escapeHtml(link)}">${nome}</a></h2>
+          <p class="vh-card-meta">${jogo} • ${data}</p>
         </div>
       </article>
     `;

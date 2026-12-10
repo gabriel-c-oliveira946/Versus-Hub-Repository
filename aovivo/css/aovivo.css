@@ -443,16 +443,17 @@
   transition: filter 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
+/* Ação secundária: contorno neutro (o vermelho fica só em "Assistir agora") */
 .btn-ver-detalhes-aovivo {
   background: transparent;
-  color: #e5e7eb;
-  border: 2px solid #3b3b4f;
+  color: var(--text, #ffffff);
+  border: 1px solid var(--border-strong, #3a3a44);
 }
 
 .btn-ver-detalhes-aovivo:hover {
-  border-color: #d41111;
-  color: #ffffff;
-  background: rgba(212, 17, 17, 0.12);
+  border-color: #55555f;
+  color: var(--text, #ffffff);
+  background: var(--surface-2, #1c1c22);
 }
 
 .aovivo-acoes a:focus-visible {

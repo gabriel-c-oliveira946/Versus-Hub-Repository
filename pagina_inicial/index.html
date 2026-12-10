@@ -114,7 +114,7 @@
   <aside id="sidebar" class="sidebar">
     <h2 class="sidebar-title"></h2>
     <nav class="sidebar-nav">
-      <a href="/"><i class="fa-solid fa-house" style="margin-right: 10px; width: 16px; text-align: center;"></i>Início</a>
+      <a href="/" aria-current="page"><i class="fa-solid fa-house" style="margin-right: 10px; width: 16px; text-align: center;"></i>Início</a>
       <a href="/pagina_inicial/torneios.html"><i class="fa-solid fa-trophy" style="margin-right: 10px; width: 16px; text-align: center;"></i>Todos os torneios</a>
       <a href="/aovivo/aovivo.html"><i class="fa-solid fa-tower-broadcast" style="margin-right: 10px; width: 16px; text-align: center;"></i>Torneios ao vivo</a>
       <a href="/criar_torneio/criar_torneio.html"><i class="fa-solid fa-award" style="margin-right: 10px; width: 16px; text-align: center;"></i>Criar Torneio</a>
@@ -172,23 +172,12 @@
   <!-- BOTÕES CATEGORIAS -->
 
 
-  <div class="btscategorias">
-
-    <!--  BOTÃO JOGOS DE MOBA-->
-    <button class="btn-filtro-categoria" data-categoria-filtro="moba" aria-label="Filtrar jogos MOBA" title="Jogos MOBA"> <img referrerpolicy="no-referrer" src="/image/moba.png" alt="MOBA"></button>
-
-    <!--  BOTÃO JOGOS DE LUTA-->
-    <button class="btn-filtro-categoria" data-categoria-filtro="luta" aria-label="Filtrar jogos de Luta" title="Jogos de Luta"><img referrerpolicy="no-referrer" src="/image/luta.png" alt="Luta"></button>
-
-    <!--  BOTÃO JOGOS DE TIRO-->
-    <button class="btn-filtro-categoria" data-categoria-filtro="fps" aria-label="Filtrar jogos FPS e Tiro" title="FPS / Tiro"><img referrerpolicy="no-referrer" src="/image/tiro.png" alt="FPS / Tiro"></button>
-
-    <!--  BOTÃO JOGOS DE ESPORTES-->
-    <button class="btn-filtro-categoria" data-categoria-filtro="esportes" aria-label="Filtrar jogos de Futebol e Esportes" title="Futebol / Esportes"><img referrerpolicy="no-referrer" src="/image/esportes.png" alt="Futebol e Esportes"></button>
-
-    <!--  BOTÃO JOGOS DE CARTA-->
-    <button class="btn-filtro-categoria" data-categoria-filtro="cartas" aria-label="Filtrar jogos de Cartas" title="Card Games"><img referrerpolicy="no-referrer" src="/image/card_game.png" alt="Card Game"></button>
-
+  <div class="btscategorias vh-chips" role="group" aria-label="Filtrar torneios por categoria">
+    <button type="button" class="btn-filtro-categoria vh-chip" data-categoria-filtro="moba" aria-label="Filtrar jogos MOBA" title="Jogos MOBA"><i class="fa-solid fa-chess-rook" aria-hidden="true"></i><span>MOBA</span></button>
+    <button type="button" class="btn-filtro-categoria vh-chip" data-categoria-filtro="luta" aria-label="Filtrar jogos de Luta" title="Jogos de Luta"><i class="fa-solid fa-hand-fist" aria-hidden="true"></i><span>Luta</span></button>
+    <button type="button" class="btn-filtro-categoria vh-chip" data-categoria-filtro="fps" aria-label="Filtrar jogos FPS e Tiro" title="FPS / Tiro"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i><span>FPS / Tiro</span></button>
+    <button type="button" class="btn-filtro-categoria vh-chip" data-categoria-filtro="esportes" aria-label="Filtrar jogos de Futebol e Esportes" title="Futebol / Esportes"><i class="fa-solid fa-futbol" aria-hidden="true"></i><span>Esportes</span></button>
+    <button type="button" class="btn-filtro-categoria vh-chip" data-categoria-filtro="cartas" aria-label="Filtrar jogos de Cartas" title="Card Games"><i class="fa-solid fa-clone" aria-hidden="true"></i><span>Card Game</span></button>
   </div>
 
   <!-- FAIXA "CONHEÇA O PRO" (só deslogados e plano Grátis; controlada em js/script.js) -->
