@@ -125,8 +125,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const nome = escapeHtml(t.nome || 'Torneio');
-    const jogo = escapeHtml(t.jogo || 'Geral');
-    const data = escapeHtml(String(t.data || '').replace(/^\s*início:\s*/i, '').trim() || 'Em breve');
+    // "Jogo • Categoria • Plataforma • Data" (função de script.js, carregado antes)
+    const meta = typeof window.vhMetaCardTorneio === 'function'
+      ? window.vhMetaCardTorneio(t)
+      : [t.jogo || 'Geral', String(t.data || '').replace(/^\s*início:\s*/i, '').trim() || 'Em breve'].map(escapeHtml).join(' • ');
+    // Organizador preenchido depois por preencherOrganizadoresCards; sem ele, a
+    // linha fica reservada (invisível) para os cards terem a mesma altura
+    const organizador = t.criadorEmail
+      ? `<p class="vh-card-org card-organizador" data-email="${escapeHtml(t.criadorEmail)}" hidden></p>`
+      : '<p class="vh-card-org" aria-hidden="true" hidden></p>';
     // Card inteiro clicável: o link do título cobre o card (::after em estilos.css)
     return `
       <article class="card-torneio vh-card"
@@ -143,7 +150,8 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <div class="card-info">
           <h2><a class="vh-card-link" href="${escapeHtml(link)}">${nome}</a></h2>
-          <p class="vh-card-meta">${jogo} • ${data}</p>
+          <p class="vh-card-meta">${meta}</p>
+          ${organizador}
         </div>
       </article>
     `;

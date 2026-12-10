@@ -47,6 +47,33 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+// Linha de informações do card de torneio: "Jogo • Categoria • Plataforma • Data",
+// com a data no formato curto "22/02/2027 · 22h02" (o banco guarda o texto
+// "Início: 22/02/2027 às 22h02"; outros formatos aparecem como estão).
+const VH_CATEGORIAS_CARD = { fps: 'FPS / Tiro', moba: 'MOBA', 'battle-royale': 'Battle Royale', esportes: 'Esportes', luta: 'Luta', cartas: 'Card Game', outros: 'Outros' };
+
+function dataCurtaTorneio(texto) {
+  const s = String(texto || '').replace(/^\s*início:\s*/i, '').trim();
+  const d = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (!d) return s;
+  const data = `${d[1].padStart(2, '0')}/${d[2].padStart(2, '0')}/${d[3]}`;
+  const h = s.slice(d.index + d[0].length).match(/(\d{1,2})\s*(?:h|:)\s*(\d{2})?/i);
+  return h ? `${data} · ${h[1].padStart(2, '0')}h${h[2] || '00'}` : data;
+}
+
+function metaCardTorneio(t) {
+  // "jogo" às vezes já vem como "Valorant • FPS / Tiro • PC": não repete
+  const partes = String(t.jogo || 'Geral').split('•').map(p => p.trim()).filter(Boolean);
+  const categoria = String(t.categoria || '').trim();
+  [VH_CATEGORIAS_CARD[categoria.toLowerCase()] || categoria, String(t.plataforma || '').trim()].forEach(extra => {
+    if (extra && !partes.some(p => p.toLowerCase() === extra.toLowerCase())) partes.push(extra);
+  });
+  partes.push(dataCurtaTorneio(t.data) || 'Em breve');
+  return partes.map(escapeHtml).join(' • ');
+}
+
+if (typeof window !== 'undefined') window.vhMetaCardTorneio = metaCardTorneio;
+
 // =========================================================
 //  CARROSSEL DE TORNEIOS: RENDERIZADOR E CONTROLES (EXCLUSIVO SUPABASE)
 // =========================================================
@@ -726,10 +753,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const nomeSeguro = escapeHtml(t.nome || 'Torneio');
     const jogoSeguro = escapeHtml(t.jogo || 'Geral');
-    const dataSegura = escapeHtml(String(t.data || '').replace(/^\s*início:\s*/i, '').trim() || 'Em breve');
 
     if (window.setCachedImage && t.banner) {
       window.setCachedImage(`torneio_banner_${t.id}`, t.banner);
+    }
+
+    // Organizador: a view já traz nome, plano e cor; na reserva (tabela
+    // torneios) a linha é preenchida depois por preencherOrganizadoresCards.
+    // Sem organizador, a linha fica reservada (invisível) para os cards terem a mesma altura.
+    let organizador = '<p class="vh-card-org" aria-hidden="true" hidden></p>';
+    if (t.organizador_nome && typeof window.nomeComPlanoHTML === 'function') {
+      // A view não traz o id do organizador: o link do perfil usa o e-mail
+      const infoOrg = { plano: t.plano, cor: t.cor_nome };
+      const nomeOrg = typeof window.nomeOrganizadorLinkHTML === 'function'
+        ? window.nomeOrganizadorLinkHTML(t.organizador_nome, infoOrg, { email: t.criadorEmail })
+        : window.nomeComPlanoHTML(t.organizador_nome, infoOrg);
+      organizador = `<p class="vh-card-org card-organizador vh-linha-nome">Organizador: <strong>${nomeOrg}</strong></p>`;
+    } else if (t.criadorEmail && origemGrid !== 'view') {
+      organizador = `<p class="vh-card-org card-organizador" data-email="${escapeHtml(t.criadorEmail)}" hidden></p>`;
     }
 
     // Card inteiro clicável: o link do título cobre o card (::after em estilos.css)
@@ -748,7 +789,8 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <div class="card-info">
           <h2><a class="vh-card-link" href="${escapeHtml(link)}">${nomeSeguro}</a></h2>
-          <p class="vh-card-meta">${jogoSeguro} • ${dataSegura}</p>
+          <p class="vh-card-meta">${metaCardTorneio(t)}</p>
+          ${organizador}
         </div>
       </article>
     `;

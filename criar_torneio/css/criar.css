@@ -535,3 +535,11 @@ html {
     text-align: center;
   }
 }
+
+/* Esta página usa html { zoom: 0.85 } no desktop: compensa para a linha
+   vermelha do header continuar com 2px reais. */
+@media (min-width: 769px) {
+  body header {
+    border-bottom-width: calc(2px / 0.85);
+  }
+}

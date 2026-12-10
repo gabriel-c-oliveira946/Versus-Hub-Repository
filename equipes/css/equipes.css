@@ -600,3 +600,100 @@ transition: 0.7s;
     transform: none;
   }
 }
+
+/* ==============================================================================
+   CARTÃO DE EQUIPE CLICÁVEL (tema 60-30-10)
+   O link do nome é esticado sobre o cartão inteiro com ::after, como nos
+   cartões de torneio. Hover neutro, sem vermelho; foco visível pelo teclado.
+   ============================================================================== */
+body .lista-equipes .card-equipe {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  background: var(--surface, #141418);
+  border: 1px solid var(--border, #26262C) !important;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+body .lista-equipes .card-equipe:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong, #3A3A44) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+body .lista-equipes .card-equipe:focus-within {
+  border-color: var(--border-strong, #3A3A44) !important;
+}
+
+body .lista-equipes .card-equipe .card-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+body .lista-equipes .card-equipe h2 {
+  margin: 0 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body .lista-equipes .card-equipe .equipe-card-link {
+  color: var(--text, #FFFFFF);
+  text-decoration: none;
+  outline: none;
+}
+
+body .lista-equipes .card-equipe .equipe-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+body .lista-equipes .card-equipe .equipe-card-link:focus-visible::after {
+  outline: calc(3px / 0.92) solid #FFFFFF;
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+/* Esta página herda html { zoom: 0.92 } do torneios.css: compensa para a
+   linha vermelha do header continuar com 2px reais. */
+body header {
+  border-bottom-width: calc(2px / 0.92);
+}
+
+/* Etiquetas em uma linha só, para os cartões terem a mesma altura */
+body .lista-equipes .card-equipe .equipe-tags {
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow: hidden;
+  height: 20px;
+  margin: 4px 0 6px;
+}
+
+body .lista-equipes .card-equipe .equipe-tag-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  body .lista-equipes .card-equipe {
+    border-width: 1px !important;
+  }
+
+  body .lista-equipes .card-equipe .card-info {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .lista-equipes .card-equipe,
+  body .lista-equipes .card-equipe:hover {
+    transition: none;
+    transform: none;
+  }
+}

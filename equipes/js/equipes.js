@@ -75,15 +75,12 @@ export function renderCards(equipes) {
           <img class="equipe-logo-redondo" referrerpolicy="no-referrer" src="${escapeHtml(logo)}" alt="${nome}" onerror="this.src='/image/logo.png'">
         </div>
         <div class="card-info">
-          <h2>${nome}</h2>
-          ${tagsHtml}
+          <h2><a class="equipe-card-link" href="${linkDetalhes}">${nome}</a></h2>
+          ${tagsHtml || '<div class="equipe-tags equipe-tags-vazia" aria-hidden="true"></div>'}
           <p><strong>Líder:</strong> ${lider}</p>
           <p><strong>Jogo principal:</strong> ${jogo}</p>
           <p><strong>Vagas:</strong> <span style="font-weight: 600; color: ${isCheia ? '#f87171' : '#e4e4e7'};">${totalMembros} / ${limiteMax}</span></p>
           <p><strong>Status:</strong> <span style="color: ${statusCor}; font-weight: 700;">${statusTexto}</span></p>
-          <a href="${linkDetalhes}">
-            <button class="btn-detalhes">Ver detalhes</button>
-          </a>
         </div>
       </article>
     `;
