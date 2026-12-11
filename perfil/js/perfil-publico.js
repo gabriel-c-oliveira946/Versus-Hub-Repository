@@ -404,17 +404,29 @@ async function renderPublicProfile(userData) {
 
 // Torneios criados pelo dono do perfil: 12 por vez, com "Carregar mais".
 // Se a consulta falhar, mostra o erro com "Tentar novamente" (e não "nenhum torneio").
+// Cor do status por significado: Ao Vivo (vermelho), Inscrições abertas
+// (verde), Em andamento (âmbar), Encerrado (cinza). Só define a classe visual.
+function classeStatusPillPublico(status, classe, aoVivo) {
+  const s = String(status || '').toLowerCase();
+  const c = String(classe || '').toLowerCase();
+  let tipo = 'aberto';
+  if (aoVivo || s.includes('vivo')) tipo = 'aovivo';
+  else if (s.includes('encerrad') || c.includes('encerrado')) tipo = 'encerrado';
+  else if (s.includes('andamento') || c.includes('andamento')) tipo = 'andamento';
+  return 'vh-status-pill vh-st-' + tipo;
+}
+
 function cardTorneioCriadoPublico(t) {
   const aoVivo = typeof t.status === 'string' && t.status.toLowerCase().includes('vivo');
   const classeStatus = aoVivo ? 'status-andamento' : (/^[\w-]+$/.test(t.statusClass || '') ? t.statusClass : 'status-aberto');
   const textoStatus = aoVivo
-    ? '<i class="fa-solid fa-tower-broadcast"></i> Ao Vivo'
+    ? '<span class="vh-status-ponto" aria-hidden="true"></span>Ao Vivo'
     : escapeHtml(t.status || 'Inscrições abertas');
   return `
     <article class="card-torneio-publico">
       <div class="card-torneio-publico-banner">
         <img referrerpolicy="no-referrer" loading="lazy" src="${escapeHtml(t.banner || '/images/cerradocup.jpg')}" alt="${escapeHtml(t.nome || '')}" onerror="this.onerror=null;this.src='/images/cerradocup.jpg'">
-        <span class="card-torneio-publico-badge ${classeStatus}">${textoStatus}</span>
+        <span class="card-torneio-publico-badge ${classeStatus} ${classeStatusPillPublico(t.status, classeStatus, aoVivo)}">${textoStatus}</span>
       </div>
       <div class="card-torneio-publico-info">
         <h3 class="card-torneio-publico-title">${escapeHtml(t.nome || 'Torneio')}</h3>
@@ -1001,7 +1013,7 @@ async function carregarTorneiosFavoritosPublico(userData) {
       let statusText = t.status || 'Inscrições abertas';
       if (isLive) {
         statusBadgeClass = 'status-andamento';
-        statusText = '<i class="fa-solid fa-tower-broadcast"></i> Ao Vivo';
+        statusText = '<span class="vh-status-ponto" aria-hidden="true"></span>Ao Vivo';
       }
       const tLink = t.link || `/torneio/custom.html?id=${encodeURIComponent(t.id)}`;
 
@@ -1009,7 +1021,7 @@ async function carregarTorneiosFavoritosPublico(userData) {
         <article class="card-torneio-publico">
           <div class="card-torneio-publico-banner">
             <img referrerpolicy="no-referrer" src="${t.banner || '/images/cerradocup.jpg'}" alt="${escapeHtml(t.nome || '')}" onerror="this.src='/images/cerradocup.jpg'">
-            <span class="card-torneio-publico-badge ${statusBadgeClass}">${statusText}</span>
+            <span class="card-torneio-publico-badge ${statusBadgeClass} ${classeStatusPillPublico(t.status, statusBadgeClass, isLive)}">${statusText}</span>
           </div>
           <div class="card-torneio-publico-info">
             <h3 class="card-torneio-publico-title">${escapeHtml(t.nome || 'Torneio')}</h3>

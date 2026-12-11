@@ -18,6 +18,18 @@ import {
 } from '/torneio/js/brackets.js';
 import { prepararCampoTrailer, conferirCampoTrailer, salvarTrailerTorneio, mensagemErroTrailer } from '/trailer.js';
 
+// Cor do status por significado: Ao Vivo (vermelho), Inscrições abertas
+// (verde), Em andamento (âmbar), Encerrado (cinza). Só define a classe visual.
+function classeStatusPillGerenciar(status, classe) {
+  const s = String(status || '').toLowerCase();
+  const c = String(classe || '').toLowerCase();
+  let tipo = 'aberto';
+  if (s.includes('vivo')) tipo = 'aovivo';
+  else if (s.includes('encerrad') || c.includes('encerrado')) tipo = 'encerrado';
+  else if (s.includes('andamento') || c.includes('andamento')) tipo = 'andamento';
+  return 'vh-status-pill vh-st-' + tipo;
+}
+
 function obterMaxIntegrantesTorneio(t) {
   if (!t) return 5;
   if (t.maxIntegrantes != null && !isNaN(parseInt(t.maxIntegrantes, 10)) && parseInt(t.maxIntegrantes, 10) > 0) {
@@ -1236,7 +1248,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <img referrerpolicy="no-referrer" src="${banner}" alt="${escapeHtml(torneio.nome || '')}" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
         <div class="manage-banner-overlay"></div>
         <span class="manage-card-format-tag"><i class="fa-solid fa-location-dot" style="font-size: 10px;"></i> ${escapeHtml(modalidadeTexto)}</span>
-        <span class="manage-card-status-badge ${statusClass}">${escapeHtml(statusTexto.replace(/<[^>]*>/g, ''))}</span>
+        <span class="manage-card-status-badge ${statusClass} ${classeStatusPillGerenciar(statusTexto, statusClass)}">${/vivo/i.test(statusTexto) ? '<span class="vh-status-ponto" aria-hidden="true"></span>' : ''}${escapeHtml(statusTexto.replace(/<[^>]*>/g, ''))}</span>
       </div>
       <div class="card-info manage-card-body">
         <h2 title="${escapeHtml(torneio.nome || '')}">${escapeHtml(torneio.nome || 'Torneio sem título')}</h2>

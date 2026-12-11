@@ -2320,6 +2320,18 @@ function normalizeText(str) {
     }
   }
 
+// Cor do status por significado: Ao Vivo (vermelho), Inscrições abertas
+// (verde), Em andamento (âmbar), Encerrado (cinza). Só define a classe visual.
+function classeStatusPillPerfil(status, classe, aoVivo) {
+  const s = String(status || '').toLowerCase();
+  const c = String(classe || '').toLowerCase();
+  let tipo = 'aberto';
+  if (aoVivo || s.includes('vivo')) tipo = 'aovivo';
+  else if (s.includes('encerrad') || c.includes('encerrado')) tipo = 'encerrado';
+  else if (s.includes('andamento') || c.includes('andamento')) tipo = 'andamento';
+  return 'vh-status-pill vh-st-' + tipo;
+}
+
   // Renderizador de Card de Torneio (Tema escuro VersusHub - Seção Pública)
   function renderCardTorneio(t, isOwnerMode) {
     const isLive = Boolean(t.status && t.status.toLowerCase().includes('vivo'));
@@ -2328,7 +2340,7 @@ function normalizeText(str) {
 
     if (isLive) {
       statusBadgeClass = 'status-andamento';
-      statusText = '<i class="fa-solid fa-tower-broadcast"></i> Ao Vivo';
+      statusText = '<span class="vh-status-ponto" aria-hidden="true"></span>Ao Vivo';
     }
 
     const tournamentLink = escapeHtml(linkSeguroTorneioPerfil(t));
@@ -2355,7 +2367,7 @@ function normalizeText(str) {
       <article class="card-torneio-perfil" data-id="${escapeHtml(t.id)}">
         <div class="card-torneio-banner">
           <img referrerpolicy="no-referrer" loading="lazy" src="${escapeHtml(t.banner || '/images/cerradocup.jpg')}" alt="${escapeHtml(t.nome)}" onerror="this.onerror=null;this.src='/images/cerradocup.jpg'">
-          <span class="card-torneio-status-badge ${statusBadgeClass}">${statusText}</span>
+          <span class="card-torneio-status-badge ${statusBadgeClass} ${classeStatusPillPerfil(t.status, statusBadgeClass, isLive)}">${statusText}</span>
         </div>
         <div class="card-torneio-info">
           <h3 class="card-torneio-title">${escapeHtml(t.nome)}</h3>

@@ -120,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
       t.transmissao_status === 'ao_vivo' ||
       (t.status && t.status.toLowerCase().includes('ao vivo'));
     if (aoVivo) {
-      statusTexto = '<span class="vh-card-ponto" aria-hidden="true"></span>Ao Vivo';
+      statusTexto = '<span class="vh-card-ponto vh-status-ponto" aria-hidden="true"></span>Ao Vivo';
       statusClass = 'status-andamento is-ao-vivo';
     }
 
@@ -146,7 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <div class="vh-card-midia">
           <img referrerpolicy="no-referrer" src="${escapeHtml(banner)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
-          <span class="status vh-card-status ${escapeHtml(statusClass)}">${statusTexto}</span>
+          <span class="status vh-card-status ${escapeHtml(statusClass)} ${typeof window.vhClasseStatusTorneio === 'function' ? window.vhClasseStatusTorneio(t.status, statusClass, aoVivo) : ''}">${statusTexto}</span>
         </div>
         <div class="card-info">
           <h2><a class="vh-card-link" href="${escapeHtml(link)}">${nome}</a></h2>

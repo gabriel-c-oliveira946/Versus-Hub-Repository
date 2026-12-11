@@ -6655,3 +6655,170 @@ body .card-torneio.vh-card:focus-within {
     animation: none;
   }
 }
+
+/* ==============================================================================
+   STATUS DOS TORNEIOS POR SIGNIFICADO (pílulas sobre a imagem dos cards)
+   Ao Vivo: vermelho | Inscrições abertas: verde | Em andamento: âmbar |
+   Encerrado: cinza. Texto e borda na cor do status, fundo da cor a 15% sobre
+   uma base escura semitransparente com desfoque, para ler sobre qualquer
+   imagem. Vale para a home, Todos os torneios, perfis e Gerenciar Torneios.
+   ============================================================================== */
+body .vh-status-pill {
+  --vh-st: #22C55E;
+  --vh-st-rgb: 34, 197, 94;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px !important;
+  border: 1px solid var(--vh-st) !important;
+  color: var(--vh-st) !important;
+  background:
+    linear-gradient(rgba(var(--vh-st-rgb), 0.15), rgba(var(--vh-st-rgb), 0.15)),
+    rgba(11, 11, 14, 0.94) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+  font-weight: 700 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  text-shadow: none !important;
+}
+
+body .vh-status-pill.vh-st-aovivo {
+  --vh-st: #EF4444;
+  --vh-st-rgb: 239, 68, 68;
+}
+
+body .vh-status-pill.vh-st-aberto {
+  --vh-st: #22C55E;
+  --vh-st-rgb: 34, 197, 94;
+}
+
+body .vh-status-pill.vh-st-andamento {
+  --vh-st: #F59E0B;
+  --vh-st-rgb: 245, 158, 11;
+}
+
+body .vh-status-pill.vh-st-encerrado {
+  --vh-st: #9CA3AF;
+  --vh-st-rgb: 156, 163, 175;
+}
+
+/* Ponto do "Ao Vivo", pulsando */
+body .vh-status-pill .vh-status-ponto {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vh-st) !important;
+  box-shadow: 0 0 0 0 rgba(var(--vh-st-rgb), 0.7);
+  animation: vh-status-pulso 1.6s ease-out infinite;
+}
+
+@keyframes vh-status-pulso {
+  0% { box-shadow: 0 0 0 0 rgba(var(--vh-st-rgb), 0.7); }
+  70% { box-shadow: 0 0 0 6px rgba(var(--vh-st-rgb), 0); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--vh-st-rgb), 0); }
+}
+
+@media (max-width: 768px) {
+  body .vh-status-pill .vh-status-ponto {
+    width: 6px;
+    height: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .vh-status-pill .vh-status-ponto {
+    animation: none;
+  }
+}
+
+/* ==============================================================================
+   PARTIDAS & CONFRONTOS: status dos participantes e nomes nos cards
+   Em Disputa: verde | Campeão: dourado | Vice: prata | 3º lugar: bronze |
+   Eliminado: cinza.
+   ============================================================================== */
+body .participant-status-card .participant-status-nome {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #FFFFFF;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body .participant-status-card .participant-badge-tag {
+  --vh-pt: #9CA3AF;
+  --vh-pt-rgb: 156, 163, 175;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--vh-pt) !important;
+  border: 1px solid rgba(var(--vh-pt-rgb), 0.55) !important;
+  background: rgba(var(--vh-pt-rgb), 0.15) !important;
+}
+
+body .participant-status-card .participant-badge-tag.tag-dispute {
+  --vh-pt: #22C55E;
+  --vh-pt-rgb: 34, 197, 94;
+}
+
+body .participant-status-card .participant-badge-tag.tag-champion {
+  --vh-pt: #FACC15;
+  --vh-pt-rgb: 250, 204, 21;
+}
+
+body .participant-status-card .participant-badge-tag.tag-vice {
+  --vh-pt: #CBD5E1;
+  --vh-pt-rgb: 203, 213, 225;
+}
+
+body .participant-status-card .participant-badge-tag.tag-third {
+  --vh-pt: #D99152;
+  --vh-pt-rgb: 217, 145, 82;
+}
+
+body .participant-status-card .participant-badge-tag.tag-eliminated {
+  --vh-pt: #9CA3AF;
+  --vh-pt-rgb: 156, 163, 175;
+}
+
+body .participant-status-card.status-champion {
+  border-color: rgba(250, 204, 21, 0.35) !important;
+}
+
+body .participant-status-card.status-vice {
+  border-color: rgba(203, 213, 225, 0.3) !important;
+}
+
+body .participant-status-card.status-third {
+  border-color: rgba(217, 145, 82, 0.35) !important;
+}
+
+/* Nomes dos participantes nos cards de partida */
+body .bracket-match-card .slot-team-name {
+  font-size: 14.5px;
+  color: #FFFFFF;
+}
+
+@media (max-width: 768px) {
+  body .participant-status-card .participant-badge-tag {
+    font-size: 12px !important;
+    padding: 3px 9px !important;
+  }
+
+  body .bracket-match-card .slot-team-name {
+    font-size: 14px;
+  }
+}

@@ -41,6 +41,18 @@ function dataCurtaTorneio(texto) {
   return h ? `${data} · ${h[1].padStart(2, '0')}h${h[2] || '00'}` : data;
 }
 
+// Cor do status por significado: Ao Vivo (vermelho), Inscrições abertas
+// (verde), Em andamento (âmbar), Encerrado (cinza). Só define a classe visual.
+function classeStatusPillIndex(status, classe, aoVivo) {
+  const s = String(status || '').toLowerCase();
+  const c = String(classe || '').toLowerCase();
+  let tipo = 'aberto';
+  if (aoVivo || s.includes('vivo')) tipo = 'aovivo';
+  else if (s.includes('encerrad') || c.includes('encerrado')) tipo = 'encerrado';
+  else if (s.includes('andamento') || c.includes('andamento')) tipo = 'andamento';
+  return 'vh-status-pill vh-st-' + tipo;
+}
+
 function metaCardTorneio(t) {
   // "jogo" às vezes já vem como "Valorant • FPS / Tiro • PC": não repete
   const partes = String(t.jogo || 'Geral').split('•').map(p => p.trim()).filter(Boolean);
@@ -659,7 +671,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const aoVivo = t.ao_vivo === true || t.transmissao_status === 'ao_vivo' || (t.status && t.status.toLowerCase().includes('ao vivo'));
         if (aoVivo) {
-          statusTexto = '<span class="vh-card-ponto" aria-hidden="true"></span>Ao Vivo';
+          statusTexto = '<span class="vh-card-ponto vh-status-ponto" aria-hidden="true"></span>Ao Vivo';
           statusClass = 'status-andamento is-ao-vivo';
         } else {
           statusTexto = escapeHtml(statusTexto);
@@ -685,7 +697,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             <div class="vh-card-midia">
               <img referrerpolicy="no-referrer" src="${escapeHtml(banner)}" alt="" onerror="this.onerror=null;this.src='/images/logo_versushub.png';">
-              <span class="status vh-card-status ${escapeHtml(statusClass)}">${statusTexto}</span>
+              <span class="status vh-card-status ${escapeHtml(statusClass)} ${classeStatusPillIndex(t.status, statusClass, aoVivo)}">${statusTexto}</span>
             </div>
             <div class="card-info">
               <h2><a class="vh-card-link" href="${escapeHtml(link)}">${nomeSeguro}</a></h2>

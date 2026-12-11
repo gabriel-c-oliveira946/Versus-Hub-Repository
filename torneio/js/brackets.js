@@ -1606,10 +1606,10 @@ export function renderizarChaveamentoVisual(container, partidas, opcoes = {}) {
             ${listaStatus.length} Competidor(es)
           </span>
         </div>
-        <div class="participant-status-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px;">
+        <div class="participant-status-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 10px;">
           ${listaStatus.map(p => `
-            <div class="participant-status-card status-${p.badgeClass}" style="display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); padding: 8px 12px; border-radius: 8px;">
-              <span style="font-size: 12px; font-weight: 600; color: #e5e7eb; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px;" title="${escapeHtml(p.nome)}">
+            <div class="participant-status-card status-${p.badgeClass}" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); padding: 10px 12px; border-radius: 10px;">
+              <span class="participant-status-nome" title="${escapeHtml(p.nome)}">
                 ${escapeHtml(p.nome)}
               </span>
               <span class="participant-badge-tag tag-${p.badgeClass}">
